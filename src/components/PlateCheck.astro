@@ -1,7 +1,8 @@
 ---
 /**
- * Подписният елемент на сайта: вход като българска регистрационна табела
- * + резултати от проверките. Работи без регистрация, на всяко устройство.
+ * Проверката по номер: регистрационна табела за вход, а под нея — редове като
+ * на пътен знак с разстояния (винетка, гражданска, преглед → оставащи дни).
+ * Стои върху зеления знак от CheckHero. Работи без регистрация.
  */
 import { OFFICIAL_SOURCES } from "@/lib/site";
 
@@ -15,157 +16,58 @@ interface Props {
 const { checks, buttonLabel = "Провери", id = "plate-check" } = Astro.props;
 ---
 
-<section
-  class="card p-5 sm:p-8"
-  data-plate-check
-  data-checks={checks.join(",")}
-  data-rta={OFFICIAL_SOURCES.rta.checkUrl}
-  id={id}
->
-  <form class="flex flex-col items-center gap-4" novalidate>
-    <label class="sr-only" for={`${id}-input`}>Регистрационен номер</label>
-
-    <div
-      class="flex h-16 w-full max-w-sm items-stretch overflow-hidden rounded-lg border-2 border-ink/80 bg-white focus-within:border-accent sm:h-20"
-    >
-      <span
-        class="flex w-10 shrink-0 flex-col items-center justify-center gap-1 bg-accent text-white sm:w-12"
-        aria-hidden="true"
+<div data-plate-check data-checks={checks.join(",")} data-rta={OFFICIAL_SOURCES.rta.checkUrl} id={id}>
+  <form class="flex flex-col gap-3" novalidate>
+    <label class="font-bold" for={`${id}-input`}>Регистрационен номер</label>
+    <div class="flex flex-col gap-3 lg:flex-row">
+      <div
+        class="plate h-[4.75rem] w-full rounded-lg border-3 focus-within:outline-3 focus-within:outline-offset-3 focus-within:outline-star sm:h-24 lg:max-w-[30rem]"
       >
-        <svg viewBox="0 0 24 24" class="h-4 w-4 sm:h-5 sm:w-5" fill="currentColor">
-          {
-            Array.from({ length: 12 }, (_, i) => {
-              const a = (i / 12) * 2 * Math.PI;
-              return <circle cx={12 + 8 * Math.sin(a)} cy={12 - 8 * Math.cos(a)} r="1.1" />;
-            })
-          }
-        </svg>
-        <span class="font-plate text-xs font-semibold tracking-wide sm:text-sm">BG</span>
-      </span>
-      <input
-        id={`${id}-input`}
-        name="plate"
-        type="text"
-        inputmode="text"
-        autocomplete="off"
-        autocapitalize="characters"
-        spellcheck="false"
-        maxlength="10"
-        placeholder="СВ 1234 АВ"
-        class="font-plate w-full min-w-0 border-0 bg-transparent text-center text-3xl font-semibold tracking-[0.18em] text-ink uppercase outline-none placeholder:text-ink-faint/50 sm:text-4xl"
-        required
-      />
+        <span class="plate-eu w-12 text-xl sm:w-14 sm:text-2xl" aria-hidden="true">
+          <svg viewBox="0 0 24 24" class="h-6 w-6 sm:h-7 sm:w-7" fill="currentColor">
+            {
+              Array.from({ length: 12 }, (_, i) => {
+                const a = (i / 12) * 2 * Math.PI;
+                return <circle cx={12 + 8.5 * Math.sin(a)} cy={12 - 8.5 * Math.cos(a)} r="1.4" />;
+              })
+            }
+          </svg>
+          BG
+        </span>
+        <input
+          id={`${id}-input`}
+          name="plate"
+          type="text"
+          inputmode="text"
+          autocomplete="off"
+          autocapitalize="characters"
+          spellcheck="false"
+          maxlength="12"
+          placeholder="CB 1234 AB"
+          aria-describedby={`${id}-error`}
+          class="w-full min-w-0 border-0 bg-transparent px-2 text-center text-[2.9rem] tracking-[0.03em] text-black uppercase outline-none placeholder:text-black/22 sm:text-[4rem]"
+          required
+        />
+      </div>
+      <button type="submit" class="btn-sign min-h-14 px-8 text-xl lg:min-h-0 lg:px-10">{buttonLabel}</button>
     </div>
-
-    <button type="submit" class="btn-primary w-full max-w-sm text-base">
-      {buttonLabel}
-      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-        <path d="M3 8h10m0 0L9.5 4.5M13 8l-3.5 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-      </svg>
-    </button>
-
-    <p class="text-xs text-ink-faint" data-plate-error hidden></p>
+    <p id={`${id}-error`} class="rounded-md bg-bad px-3 py-2 font-semibold" data-plate-error role="alert" hidden></p>
   </form>
 
-  <div class="mt-6 space-y-3 empty:mt-0" data-results aria-live="polite"></div>
-
-  <p class="mt-4 text-center text-xs text-ink-faint" data-timestamp hidden></p>
-</section>
+  <div class="mt-6 border-t-2 border-white pt-1 empty:hidden" data-results aria-live="polite"></div>
+  <p class="mt-2 text-base text-white" data-timestamp hidden></p>
+</div>
 
 <script>
-  import { normalizePlate, isValidBgPlate, type CheckResult, type CheckKind } from "@/lib/checks/types";
+  import { normalizePlate, isValidBgPlate, prettyPlate, type CheckResult, type CheckKind } from "@/lib/checks/types";
   import { mountGtp } from "@/lib/checks/gtp-client";
-  import { renewCtaHtml } from "@/lib/checks/renew-cta";
-  import { mountReminderOffer, removeReminderOffer, REMINDERS_HEADER } from "@/lib/reminders/offer-client";
-
-  const LABELS: Record<CheckKind, string> = {
-    vignette: "Винетка",
-    insurance: "Гражданска отговорност",
-    inspection: "ГТП (технически преглед)",
-  };
-
-  const esc = (s: string) =>
-    s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-
-  const fmtDate = (iso: string) =>
-    new Date(iso).toLocaleDateString("bg-BG", { day: "numeric", month: "long", year: "numeric" });
-
-  function pill(cls: string, text: string) {
-    return `<span class="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${cls}">${text}</span>`;
-  }
-
-  function renderResult(r: CheckResult, plate: string): string {
-    const head = `<p class="text-sm font-medium text-ink-soft">${LABELS[r.kind]}</p>`;
-
-    if (r.status === "ok" && r.valid) {
-      const expiring = r.daysLeft !== undefined && r.daysLeft <= 7;
-      return `
-        <div class="card flex items-center justify-between gap-4 border-l-4 ${expiring ? "border-l-warn" : "border-l-ok"} p-4 sm:p-5" data-card="${r.kind}">
-          <div class="min-w-0">
-            ${head}
-            <div class="mt-1.5 flex flex-wrap items-center gap-2">
-              ${expiring ? pill("bg-warn-soft text-warn", "Изтича скоро") : pill("bg-ok-soft text-ok", "Валидна")}
-              ${r.detail ? `<span class="text-xs text-ink-faint">${esc(r.detail)}</span>` : ""}
-            </div>
-            ${r.validTo ? `<p class="mt-2 text-sm text-ink-soft">Валидна до <strong class="text-ink">${fmtDate(r.validTo)}</strong></p>` : ""}
-            ${expiring ? renewCtaHtml(r.kind, "link") : ""}
-          </div>
-          ${
-            r.daysLeft !== undefined
-              ? `<div class="shrink-0 text-center">
-                   <p class="font-plate text-4xl font-semibold ${expiring ? "text-warn" : "text-ok"} sm:text-5xl">${r.daysLeft}</p>
-                   <p class="text-xs text-ink-faint">${r.daysLeft === 1 ? "ден остава" : "дни остават"}</p>
-                 </div>`
-              : ""
-          }
-        </div>`;
-    }
-
-    if (r.status === "ok" && !r.valid) {
-      return `
-        <div class="card border-l-4 border-l-bad p-4 sm:p-5" data-card="${r.kind}">
-          ${head}
-          <div class="mt-1.5">${pill("bg-bad-soft text-bad", "Не е намерена валидна")}</div>
-          ${renewCtaHtml(r.kind, "button")}
-        </div>`;
-    }
-
-    if (r.status === "manual") {
-      return `
-        <div class="card border-l-4 border-l-line-strong p-4 sm:p-5" data-card="${r.kind}">
-          ${head}
-          <p class="mt-1.5 text-sm leading-relaxed text-ink-soft">${esc(r.note)}</p>
-          <div class="mt-3 flex flex-col gap-2 sm:flex-row">
-            <button type="button" data-retry="${r.kind}" class="btn-primary">Опитай отново</button>
-            <a href="${r.officialUrl}" target="_blank" rel="nofollow noopener" data-copy-plate="${esc(plate)}" class="btn-secondary">
-              Официална проверка ↗
-            </a>
-          </div>
-          <p class="mt-2 text-xs text-ink-faint" data-copy-hint>При отваряне номерът се копира автоматично — поставете го във формата.</p>
-        </div>`;
-    }
-
-    return `
-      <div class="card border-l-4 border-l-line-strong p-4 sm:p-5" data-card="${r.kind}">
-        ${head}
-        <p class="mt-1.5 text-sm text-ink-soft">${esc(r.status === "error" ? r.message : "Проверката е временно недостъпна.")}</p>
-        <button type="button" data-retry="${r.kind}" class="btn-secondary mt-3 w-full sm:w-auto">Опитай отново</button>
-      </div>`;
-  }
-
-  const skeleton = (kind: CheckKind) => `
-    <div class="card animate-pulse p-4 sm:p-5" data-card="${kind}">
-      <p class="text-sm font-medium text-ink-soft">${LABELS[kind]}</p>
-      <div class="mt-3 h-5 w-32 rounded-full bg-canvas"></div>
-      <div class="mt-2 h-4 w-48 rounded bg-canvas"></div>
-    </div>`;
-
-  /** CB1234AB → „CB 1234 AB“ за по-четим вход */
-  const prettyPlate = (plate: string) =>
-    plate.replace(/^([A-Z]{1,2})(\d{4})([A-Z]{1,2})$/, "$1 $2 $3");
+  import { rowHtml, viewFromResult, waitingRow } from "@/lib/checks/result-view";
+  import { offerFollow, resetFollow } from "@/lib/reminders/follow-client";
+  import { REMINDERS_HEADER } from "@/lib/reminders/types";
 
   const LAST_PLATE_KEY = "last-plate";
-  const urlPlate = normalizePlate(new URLSearchParams(location.search).get("plate") ?? "");
+  // ?plate= от споделен линк: Base.astro го маха от адреса, преди да се заредят статистиката и рекламите
+  const urlPlate = normalizePlate(window.__plate ?? "");
   let autoSubmitted = false;
 
   for (const root of document.querySelectorAll<HTMLElement>("[data-plate-check]")) {
@@ -178,142 +80,89 @@ const { checks, buttonLabel = "Провери", id = "plate-check" } = Astro.pro
     const rtaUrl = root.dataset.rta ?? "";
     let lastPlate = "";
 
-    const setCard = (kind: CheckKind, html: string) => {
+    const setRow = (kind: CheckKind, html: string) => {
       const el = resultsEl.querySelector(`[data-card="${kind}"]`);
       if (el) el.outerHTML = html;
     };
 
-    /**
-     * Проверката (винетка/ГО) за един вид → картата с резултата на мястото на
-     * скелета. Ако срокът е валиден и напомнянията са включени на сървъра
-     * (заглавие x-reminders), под картата се показва офертата „Напомнете ми“.
-     */
-    async function showStandard(kind: CheckKind, plate: string) {
-      removeReminderOffer(resultsEl, kind);
-      const { html, remindUntil } = await runStandard(kind, plate);
-      setCard(kind, html);
-      const card = resultsEl.querySelector(`[data-card="${kind}"]`);
-      if (card && remindUntil) mountReminderOffer(card, { kind, plate, validTo: remindUntil }, { collapsed: kinds.length > 1 });
-    }
-
-    /** Стандартна проверка (винетка/ГО) за един вид — ползва се и при retry. */
-    async function runStandard(kind: CheckKind, plate: string): Promise<{ html: string; remindUntil?: string }> {
+    /** Винетка или ГО: редът се сменя, щом регистърът отговори. */
+    async function runStandard(kind: CheckKind, plate: string) {
+      let result: CheckResult;
+      let canFollow = false;
       try {
         const res = await fetch(`/api/check/${kind}?plate=${encodeURIComponent(plate)}`);
-        const body = (await res.json()) as CheckResult | { message?: string };
-        if (!res.ok) throw new Error((body as { message?: string }).message);
-        const result = body as CheckResult;
-        const canRemind = res.headers.get(REMINDERS_HEADER) === "on" && result.status === "ok" && result.valid;
-        return { html: renderResult(result, plate), remindUntil: canRemind ? result.validTo : undefined };
+        const body = (await res.json()) as CheckResult & { message?: string };
+        if (!res.ok) throw new Error(body.message);
+        result = body;
+        canFollow = res.headers.get(REMINDERS_HEADER) === "on";
       } catch (err) {
-        return {
-          html: renderResult(
-            {
-              kind,
-              status: "error",
-              message:
-                err instanceof Error && err.message
-                  ? err.message
-                  : "Проверката е временно недостъпна. Опитайте отново след малко.",
-              officialUrl: "",
-              checkedAt: new Date().toISOString(),
-            },
-            plate,
-          ),
-        };
+        const message = err instanceof Error && !(err instanceof TypeError) && err.message ? err.message : "Връзката прекъсна. Опитайте пак.";
+        result = { kind, status: "error", message, officialUrl: "", checkedAt: new Date().toISOString() };
       }
+      if (plate !== lastPlate) return; // междувременно е проверен друг номер
+      setRow(kind, rowHtml(viewFromResult(result)));
+      if (canFollow) offerFollow(plate);
     }
 
-    /** Стартира ГТП relay в свеж контейнер на мястото на текущата ГТП карта. */
-    function startInspection(plate: string) {
+    /** ГТП иска код от картинка, затова редът сам води човека през него. */
+    function runInspection(plate: string) {
       const el = resultsEl.querySelector(`[data-card="inspection"]`);
       if (!el) return;
-      removeReminderOffer(resultsEl, "inspection");
       const container = document.createElement("div");
+      container.className = "sign-row";
       container.dataset.card = "inspection";
       el.replaceWith(container);
-      mountGtp(container, plate, rtaUrl, { collapsedOffer: kinds.length > 1 });
+      mountGtp(container, plate, rtaUrl, { focus: kinds.length === 1 });
     }
 
-    /** Повтаря само една проверка (от бутона „Опитай отново“). */
-    async function retryKind(kind: CheckKind) {
-      if (!isValidBgPlate(lastPlate)) return;
-      if (kind === "inspection") {
-        startInspection(lastPlate);
-        return;
-      }
-      setCard(kind, skeleton(kind));
-      await showStandard(kind, lastPlate);
-    }
+    const run = (kind: CheckKind, plate: string) => (kind === "inspection" ? runInspection(plate) : runStandard(kind, plate));
 
-    // Предпопълване: ?plate= от URL (споделен линк) или последният проверен номер
-    const initialPlate = isValidBgPlate(urlPlate)
-      ? urlPlate
-      : normalizePlate(localStorage.getItem(LAST_PLATE_KEY) ?? "");
-    if (isValidBgPlate(initialPlate)) {
-      input.value = prettyPlate(initialPlate);
-    }
+    const initialPlate = isValidBgPlate(urlPlate) ? urlPlate : normalizePlate(localStorage.getItem(LAST_PLATE_KEY) ?? "");
+    if (isValidBgPlate(initialPlate)) input.value = prettyPlate(initialPlate);
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       const plate = normalizePlate(input.value);
-
       if (!isValidBgPlate(plate)) {
-        errorEl.textContent = "Невалиден номер — въведете го като на табелата, напр. СВ 1234 АВ.";
+        errorEl.textContent = "Въведете номера като на табелата, например CB 1234 AB.";
         errorEl.hidden = false;
+        input.focus();
         return;
       }
       errorEl.hidden = true;
       timestampEl.hidden = true;
+      input.value = prettyPlate(plate);
+      input.blur();
       lastPlate = plate;
-      resultsEl.innerHTML = kinds.map(skeleton).join("");
-
-      // Запомняме номера и правим резултата споделяем/bookmark-ваем
+      resetFollow();
+      resultsEl.innerHTML = kinds.map(waitingRow).join("");
       localStorage.setItem(LAST_PLATE_KEY, plate);
-      const shareUrl = new URL(location.href);
-      shareUrl.searchParams.set("plate", plate);
-      history.replaceState(null, "", shareUrl);
 
-      await Promise.all(
-        kinds.map(async (kind) => {
-          // ГТП минава през relay (captcha се решава от потребителя в самата карта),
-          // а не през /api/check/inspection — затова бързите проверки не чакат кода.
-          if (kind === "inspection") {
-            startInspection(plate);
-            return;
-          }
-          await showStandard(kind, plate);
-        }),
-      );
+      await Promise.all(kinds.map((kind) => run(kind, plate)));
+      if (plate !== lastPlate) return;
 
       const now = new Date().toLocaleTimeString("bg-BG", { hour: "2-digit", minute: "2-digit" });
-      timestampEl.textContent = `Проверено в ${now} ч. · данни от официалните системи`;
+      timestampEl.textContent = `Проверено в ${now} ч. в официалните регистри.`;
       timestampEl.hidden = false;
+      // Само че е имало проверка — номерът никога не отива към Google Analytics
+      window.gtag?.("event", "plate_check", { checks: kinds.length });
       // AdSlot с afterCheck чака това събитие — рекламата идва след резултата, не преди него
       window.dispatchEvent(new CustomEvent("plate-check-done"));
     });
 
     resultsEl.addEventListener("click", (e) => {
       const target = e.target as HTMLElement;
-
-      // „Опитай отново“ → повтаря само тази проверка
-      const retry = target.closest<HTMLElement>("[data-retry]");
-      if (retry) {
-        void retryKind(retry.dataset.retry as CheckKind);
+      const retry = target.closest<HTMLElement>("[data-retry]")?.dataset.retry as CheckKind | undefined;
+      if (retry && isValidBgPlate(lastPlate)) {
+        setRow(retry, waitingRow(retry));
+        void run(retry, lastPlate);
         return;
       }
-
-      // Към официална проверка → номерът отива в клипборда, потребителят само го поставя
-      const link = target.closest<HTMLElement>("[data-copy-plate]");
-      const value = link?.dataset.copyPlate;
-      if (!value) return;
-      navigator.clipboard?.writeText(value).then(() => {
-        const hint = link!.parentElement?.parentElement?.querySelector("[data-copy-hint]");
-        if (hint) hint.textContent = `Номер ${value} е копиран — поставете го във формата (Ctrl+V).`;
-      });
+      // Към официалната справка: номерът е в клипборда и остава само да се постави
+      if (target.closest("[data-official]") && lastPlate) void navigator.clipboard?.writeText(lastPlate);
     });
 
-    // Отворен споделен линк (?plate=…) → проверката тръгва сама, без клик
+    // Отворен споделен линк (?plate=…): проверката тръгва сама
     if (isValidBgPlate(urlPlate) && !autoSubmitted) {
       autoSubmitted = true;
       form.requestSubmit();

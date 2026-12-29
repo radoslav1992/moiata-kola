@@ -1,12 +1,13 @@
 /**
- * Писмата на напомнянията през Cloudflare Email Service (`send_email` binding EMAIL).
- * Всяко писмо има текстова и HTML част, връзка за спиране на напомнянето и връзка
- * „изтрий всичко за този имейл“. HTML-ът е таблица с inline стилове — така се
- * вижда еднакво в Gmail, Outlook и Apple Mail.
+ * Писмата през Cloudflare Email Service (`send_email` binding EMAIL): кодът за
+ * вход и напомнянията. Всяко има текстова и HTML част; HTML-ът е таблица с
+ * inline стилове — така се вижда еднакво в Gmail, Outlook и Apple Mail.
  */
 import { SITE } from "../site.ts";
+import { prettyPlate } from "../checks/types.ts";
 import { renewLink, RENEW_LINKS, type RenewLinkConfig } from "../../data/renew-links.ts";
-import { describePlan, endSentence, formatBgDate, formatDaysLeft, type ReminderStep } from "./dates.ts";
+import { endSentence, formatBgDate, formatDaysLeft } from "./dates.ts";
+import { LOGIN_TTL_MINUTES } from "./store.ts";
 import type { EmailBinding, ReminderKind } from "./types.ts";
 
 export interface Mail {
@@ -50,214 +51,199 @@ export async function sendMail(env: { EMAIL?: EmailBinding; EMAIL_FROM?: string 
 interface KindText {
   /** Подлог с главна буква: „Винетката“ */
   subject: string;
-  /** След „за“: „за винетката“ */
-  object: string;
-  recheckPath: string;
-  recheckNote: string;
+  /** За изброяване: „винетка“ */
+  short: string;
+  /** Кой пази данните */
+  register: string;
 }
 
 export const KIND_TEXT: Record<ReminderKind, KindText> = {
-  vignette: { subject: "Винетката", object: "винетката", recheckPath: "/vinetka/proverka", recheckNote: "" },
-  gtp: {
-    subject: "Техническият преглед (ГТП)",
-    object: "техническия преглед (ГТП)",
-    recheckPath: "/gtp/proverka",
-    recheckNote: " Системата на ИААА ще поиска код за сигурност — въвеждате го вие.",
-  },
-  go: {
-    subject: "Гражданската отговорност",
-    object: "Гражданската отговорност",
-    recheckPath: "/grazhdanska-otgovornost/proverka",
-    recheckNote: "",
-  },
+  vignette: { subject: "Винетката", short: "винетка", register: "БГ ТОЛ" },
+  go: { subject: "Гражданската отговорност", short: "Гражданска отговорност", register: "Гаранционният фонд" },
+  gtp: { subject: "Техническият преглед", short: "технически преглед", register: "ИААА" },
 };
 
 export const absoluteUrl = (path: string) => (/^https?:\/\//.test(path) ? path : `${SITE.url}${path}`);
-export const confirmUrl = (token: string) => `${SITE.url}/napomnyane/potvarzhdenie?t=${token}`;
-export const unsubscribeUrl = (token: string) => `${SITE.url}/napomnyane/otpisvane?t=${token}`;
-export const deleteAllUrl = (token: string) => `${SITE.url}/napomnyane/iztrivane?t=${token}`;
+export const garageUrl = `${SITE.url}/garazh`;
+export const signinUrl = (link: string) => `${SITE.url}/vhod?t=${link}`;
+export const unsubscribeUrl = (signedUser: string) => `${SITE.url}/napomnyane/otpisvane?u=${signedUser}`;
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
-const C = { accent: "#003d99", ink: "#101a28", soft: "#4a5a70", faint: "#7b8a9e", line: "#e3e9f1", canvas: "#f7f9fb" };
+/* Същите цветове като в src/styles/global.css */
+const C = { sign: "#00603a", ink: "#1f2623", soft: "#46514c", line: "#d5ddd8", canvas: "#eef2ef", amber: "#7a4a00", red: "#c4141f" };
+const FONT = "Arial,Helvetica,sans-serif";
 
 function button(href: string, label: string): string {
-  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:20px 0"><tr><td style="background:${C.accent};border-radius:10px">
-<a href="${esc(href)}" style="display:inline-block;padding:12px 20px;font:600 15px/1.2 Arial,Helvetica,sans-serif;color:#ffffff;text-decoration:none">${esc(label)}</a>
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0 8px"><tr><td style="background:${C.sign};border-radius:8px">
+<a href="${esc(href)}" style="display:inline-block;padding:13px 22px;font:700 16px/1.2 ${FONT};color:#ffffff;text-decoration:none">${esc(label)}</a>
 </td></tr></table>`;
 }
 
 const p = (html: string, extra = "") => `<p style="margin:0 0 12px;${extra}">${html}</p>`;
 
-interface ManageLinks {
-  /** Токен „manage“ — отваря и спирането, и изтриването */
-  manageToken: string;
+/** Номерът като табелка — таблица, защото Outlook не познава flex. */
+function plateTag(plate: string): string {
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="border:2px solid #000000;border-radius:5px;border-collapse:separate;margin:0 0 10px"><tr>
+<td style="background:#003399;padding:4px 5px;font:700 11px/1 ${FONT};color:#ffffff;border-radius:2px 0 0 2px">BG</td>
+<td style="background:#ffffff;padding:4px 10px;font:700 18px/1.1 ${FONT};letter-spacing:1px;color:#000000">${esc(prettyPlate(plate))}</td>
+</tr></table>`;
 }
 
-function footerText(why: string, links: ManageLinks): string {
-  return [
-    "--",
-    why,
-    `Спиране на това напомняне: ${unsubscribeUrl(links.manageToken)}`,
-    `Изтриване на всичко за този имейл: ${deleteAllUrl(links.manageToken)}`,
-    `${SITE.domain} е неофициален сайт. Меродавни са официалните регистри.`,
-  ].join("\n");
-}
-
-function layout(opts: { preheader: string; heading: string; body: string; why: string; links: ManageLinks }): string {
+function layout(opts: { preheader: string; heading: string; body: string; footer: string }): string {
   return `<!doctype html>
 <html lang="bg"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(opts.heading)}</title></head>
 <body style="margin:0;padding:0;background:${C.canvas}">
 <span style="display:none!important;opacity:0;color:transparent;height:0;width:0;overflow:hidden">${esc(opts.preheader)}</span>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.canvas}"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid ${C.line};border-radius:16px">
-<tr><td style="padding:20px 24px 0;font:600 16px/1.2 Arial,Helvetica,sans-serif;color:${C.accent}">${esc(SITE.name)} <span style="color:${C.faint};font-weight:400">· ${esc(SITE.domain)}</span></td></tr>
-<tr><td style="padding:16px 24px 8px;font:400 16px/1.6 Arial,Helvetica,sans-serif;color:${C.ink}">
-<h1 style="margin:0 0 14px;font:600 21px/1.3 Arial,Helvetica,sans-serif;color:${C.ink}">${esc(opts.heading)}</h1>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.canvas}"><tr><td align="center" style="padding:20px 10px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-collapse:separate;border-radius:12px">
+<tr><td style="background:${C.sign};padding:16px 24px;border-radius:12px 12px 0 0;font:700 18px/1.2 ${FONT};color:#ffffff">${esc(SITE.name)}</td></tr>
+<tr><td style="padding:24px 24px 12px;font:400 16px/1.55 ${FONT};color:${C.ink}">
+<h1 style="margin:0 0 16px;font:700 23px/1.25 ${FONT};color:${C.ink}">${esc(opts.heading)}</h1>
 ${opts.body}
 </td></tr>
-<tr><td style="padding:14px 24px 22px;border-top:1px solid ${C.line};font:400 12px/1.6 Arial,Helvetica,sans-serif;color:${C.faint}">
-${esc(opts.why)}<br>
-<a href="${esc(unsubscribeUrl(opts.links.manageToken))}" style="color:${C.soft}">Спри това напомняне</a> ·
-<a href="${esc(deleteAllUrl(opts.links.manageToken))}" style="color:${C.soft}">Изтрий всичко за този имейл</a><br>
-${esc(SITE.domain)} е неофициален сайт. Меродавни са официалните регистри.
+<tr><td style="padding:16px 24px 24px;font:400 13px/1.6 ${FONT};color:${C.soft}">
+<div style="border-top:1px solid ${C.line};padding-top:14px">${opts.footer}</div>
 </td></tr>
 </table></td></tr></table></body></html>`;
 }
 
-/** RFC 8058: пощенските клиенти показват собствен бутон „Отписване“ и го изпълняват с един POST. */
-function unsubscribeHeaders(manageToken: string): Record<string, string> {
+/* Вход */
+
+export function loginEmail(f: { code: string; link: string; plate?: string }): Omit<Mail, "to"> {
+  const url = signinUrl(f.link);
+  const spaced = `${f.code.slice(0, 3)} ${f.code.slice(3)}`;
+  const purpose = f.plate ? `Впишете го на страницата, за да включим напомнянията за ${prettyPlate(f.plate)}.` : "Впишете го на страницата, от която го поискахте.";
+  const ttl = `Кодът важи ${LOGIN_TTL_MINUTES} минути и работи веднъж.`;
+  const notYou = "Ако не сте искали код, не правете нищо. Без него никой не може да влезе с вашия имейл.";
   return {
-    "List-Unsubscribe": `<${unsubscribeUrl(manageToken)}>`,
-    "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    subject: `${f.code} е кодът ви за ${SITE.name}`,
+    text: [`Кодът ви за вход: ${f.code}`, "", purpose, ttl, "", "Или влезте направо от тази връзка:", url, "", notYou, "", `${SITE.name}, ${SITE.domain}`].join("\n"),
+    html: layout({
+      preheader: `${purpose} ${ttl}`,
+      heading: "Кодът ви за вход",
+      body:
+        `<p style="margin:0 0 14px;font:700 38px/1.1 ${FONT};letter-spacing:4px;color:${C.ink}">${spaced}</p>` +
+        p(esc(purpose)) +
+        p(esc(ttl), `color:${C.soft};font-size:14px`) +
+        button(url, "Влез направо"),
+      footer: esc(notYou),
+    }),
   };
 }
 
-export interface ReminderFacts {
+/* Напомняне */
+
+/**
+ * Какво знаем за срока в деня на писмото:
+ *   confirmed  — питахме регистъра днес, срокът е същият и няма подновяване
+ *   missing    — питахме днес и регистърът вече не показва валиден
+ *   unverified — регистърът не отговори; датата е от последната успешна справка
+ *   manual     — ГТП: проверката иска код, датата е от потребителя или от негова справка
+ */
+export type DueState = "confirmed" | "missing" | "unverified" | "manual";
+
+export interface DueItem {
   kind: ReminderKind;
   plate: string;
+  label: string | null;
   /** ГГГГ-ММ-ДД */
   validTo: string;
-  /** ГГГГ-ММ-ДД — денят на проверката, от която е датата */
   checkedOn: string;
+  daysLeft: number;
+  state: DueState;
 }
 
-/** Първото писмо: връзка за потвърждение (double opt-in). */
-export function confirmationEmail(
-  f: ReminderFacts & { plan: ReminderStep[]; confirmToken: string } & ManageLinks,
-): Omit<Mail, "to"> {
-  const k = KIND_TEXT[f.kind];
-  const url = confirmUrl(f.confirmToken);
-  const fact = endSentence(
-    `${k.subject} на ${f.plate} изтича на ${formatBgDate(f.validTo)} — според проверката, направена в ${SITE.domain} на ${formatBgDate(f.checkedOn)}`,
-  );
-  const plan = endSentence(describePlan(f.plan, f.validTo));
-  const unconfirmed = "Без потвърждение не изпращаме нищо, а заявката се изтрива след 48 часа.";
-  const notYou = "Ако не сте поискали напомняне, не правете нищо.";
-  const why = `Получавате това писмо, защото в ${SITE.domain} беше поискано напомняне за този адрес.`;
-  return {
-    subject: `Потвърдете напомнянето за ${k.object} на ${f.plate}`,
-    text: [
-      "Здравейте,",
-      "",
-      `В ${SITE.domain} беше поискано напомняне на този имейл. ${fact}`,
-      "",
-      "Потвърдете, за да го включим:",
-      url,
-      "",
-      `${plan} ${unconfirmed}`,
-      "",
-      notYou,
-      "",
-      footerText(why, f),
-    ].join("\n"),
-    html: layout({
-      preheader: "Потвърдете с един клик, за да включим напомнянето.",
-      heading: "Потвърдете напомнянето",
-      body:
-        p(`В ${esc(SITE.domain)} беше поискано напомняне на този имейл. ${esc(fact)}`) +
-        button(url, "Потвърди напомнянето") +
-        p(`${esc(plan)} ${unconfirmed}`, `color:${C.soft};font-size:14px`) +
-        p(notYou, `color:${C.soft};font-size:14px`),
-      why,
-      links: f,
-    }),
-    headers: unsubscribeHeaders(f.manageToken),
-  };
+const NEW_ONE: Record<ReminderKind, string> = { vignette: "нова винетка", go: "нова полица", gtp: "нов преглед" };
+
+function stateText(item: DueItem): string {
+  const k = KIND_TEXT[item.kind];
+  switch (item.state) {
+    case "confirmed":
+      return item.kind === "go"
+        ? "Проверихме днес: в Гаранционния фонд няма нова полица за след тази дата."
+        : `Проверихме днес: ${k.register} показва същата дата.`;
+    case "missing":
+      return "Възможно е да е върната, или номерът на колата да е сменен. Проверете я, преди да тръгнете.";
+    case "unverified":
+      return `Днес ${k.register} не отговори, затова датата е от справката на ${formatBgDate(item.checkedOn)} Ако вече имате ${NEW_ONE[item.kind]}, всичко е наред.`;
+    case "manual":
+      return "ИААА иска код от картинка, затова не можем да проверим сами дали вече сте минали. След прегледа обновете датата в гаража, за да ви напомним и догодина.";
+  }
 }
 
-/** Повторна заявка за вече потвърдено напомняне: датата е сменена, ново потвърждение не трябва. */
-export function updatedEmail(f: ReminderFacts & { plan: ReminderStep[] } & ManageLinks): Omit<Mail, "to"> {
-  const k = KIND_TEXT[f.kind];
-  const fact = endSentence(
-    `Напомнянето за ${k.object} на ${f.plate} вече е за ${formatBgDate(f.validTo)} — според проверката, направена в ${SITE.domain} на ${formatBgDate(f.checkedOn)}`,
-  );
-  const plan = `${endSentence(describePlan(f.plan, f.validTo))} Ново потвърждение не е нужно.`;
-  const why = `Получавате това писмо, защото в ${SITE.domain} отново беше поискано напомняне за този адрес.`;
-  return {
-    subject: `Обновихме напомнянето за ${k.object} на ${f.plate}`,
-    text: ["Здравейте,", "", fact, "", plan, "", footerText(why, f)].join("\n"),
-    html: layout({
-      preheader: `Новата дата е ${formatBgDate(f.validTo)}`,
-      heading: "Напомнянето е обновено",
-      body: p(esc(fact)) + p(esc(plan), `color:${C.soft};font-size:14px`),
-      why,
-      links: f,
-    }),
-    headers: unsubscribeHeaders(f.manageToken),
-  };
-}
+const carName = (item: DueItem) => (item.label ? `${prettyPlate(item.plate)} (${item.label})` : prettyPlate(item.plate));
+/** „изтича след 3 дни“, а ако регистърът вече не показва запис — точно това */
+const happens = (item: DueItem) =>
+  item.state === "missing" ? `не се вижда в ${KIND_TEXT[item.kind].register}` : `изтича ${formatDaysLeft(item.daysLeft)}`;
+const headline = (item: DueItem) => `${KIND_TEXT[item.kind].subject} ${happens(item)}`;
+const lastDay = (item: DueItem) => (item.state === "missing" ? "По последната справка важеше до" : "Последният ден е");
 
-/** Самото напомняне — 14 дни, 3 дни или ден преди срока. */
-export function reminderEmail(
-  f: ReminderFacts & { daysLeft: number; last: boolean; renewLinks?: Record<ReminderKind, RenewLinkConfig> } & ManageLinks,
-): Omit<Mail, "to"> {
-  const k = KIND_TEXT[f.kind];
-  const when = formatDaysLeft(f.daysLeft);
-  const date = formatBgDate(f.validTo);
-  const renew = renewLink(f.kind, f.renewLinks ?? RENEW_LINKS);
-  const renewUrl = absoluteUrl(renew.href);
-  const recheckUrl = `${SITE.url}${k.recheckPath}?plate=${encodeURIComponent(f.plate)}`;
+/** Едно писмо за всички срокове на човека, чийто ред е дошъл днес. */
+export function reminderEmail(f: {
+  items: DueItem[];
+  signedUser: string;
+  renewLinks?: Record<ReminderKind, RenewLinkConfig>;
+}): Omit<Mail, "to"> {
+  const items = [...f.items].sort((a, b) => a.daysLeft - b.daysLeft);
+  const first = items[0]!;
+  const plates = [...new Set(items.map((i) => prettyPlate(i.plate)))];
+  const subject =
+    items.length === 1
+      ? `${KIND_TEXT[first.kind].subject} на ${prettyPlate(first.plate)} ${happens(first)}`
+      : `Изтичат ${items.length} срока за ${plates.length === 1 ? plates[0] : `${plates.length} коли`}, първият ${formatDaysLeft(first.daysLeft)}`;
+  const heading = items.length === 1 ? headline(first) : "Наближават няколко срока";
+  const unsubscribe = unsubscribeUrl(f.signedUser);
+  const why = `Пишем ви, защото следите тези срокове в ${SITE.domain}.`;
+  const unofficial = "Сайтът е неофициален. Меродавни са официалните регистри.";
+  const links = items.map((i) => renewLink(i.kind, f.renewLinks ?? RENEW_LINKS));
 
-  const fact = endSentence(
-    `${k.subject} на ${f.plate} изтича ${when} — на ${date}, според проверката, направена в ${SITE.domain} на ${formatBgDate(f.checkedOn)}`,
-  );
-  const stale = `Оттогава не сме проверявали отново и не знаем дали срокът вече е подновен. Актуалното състояние се вижда с нова проверка.${k.recheckNote}`;
-  const last = f.last ? "Това е последното писмо за този срок. Данните за напомнянето се изтриват 30 дни след датата." : "";
-  const why = `Получавате това писмо, защото поискахте и потвърдихте напомняне в ${SITE.domain}.`;
+  const text = items.flatMap((item, i) => {
+    const link = links[i]!;
+    return [
+      `${carName(item)}: ${headline(item).replace(/^./, (c) => c.toLowerCase())}`,
+      endSentence(`${lastDay(item)} ${formatBgDate(item.validTo)}`),
+      stateText(item),
+      `${link.label}: ${absoluteUrl(link.href)}`,
+      ...(link.disclosure ? [link.disclosure] : []),
+      "",
+    ];
+  });
 
-  return {
-    subject: `${k.subject} на ${f.plate} изтича ${when} — на ${date}`,
-    text: [
-      "Здравейте,",
-      "",
-      fact,
-      "",
-      stale,
-      `Провери отново: ${recheckUrl}`,
-      "",
-      `${renew.label}: ${renewUrl}`,
-      ...(renew.disclosure ? [renew.disclosure] : []),
-      ...(last ? ["", last] : []),
-      "",
-      footerText(why, f),
-    ].join("\n"),
-    html: layout({
-      preheader: `Изтича ${when} — на ${date}`,
-      heading: `${k.subject} на ${f.plate} изтича ${when}`,
-      body:
-        p(esc(fact)) +
-        p(esc(stale), `color:${C.soft};font-size:14px`) +
-        button(recheckUrl, "Провери отново") +
+  const html = items
+    .map((item, i) => {
+      const link = links[i]!;
+      const title =
+        items.length === 1
+          ? ""
+          : `<p style="margin:0 0 4px;font:700 18px/1.3 ${FONT};color:${item.daysLeft <= 3 ? C.red : C.amber}">${esc(headline(item))}</p>`;
+      return (
+        `<div style="${i ? `border-top:1px solid ${C.line};margin-top:18px;padding-top:18px` : ""}">` +
+        plateTag(item.plate) +
+        (item.label ? p(esc(item.label), `color:${C.soft};font-size:14px`) : "") +
+        title +
+        p(`${lastDay(item)} <strong>${esc(formatBgDate(item.validTo))}</strong>`) +
+        p(esc(stateText(item)), `color:${C.soft};font-size:15px`) +
         p(
-          `<a href="${esc(renewUrl)}"${renew.partner ? ' rel="sponsored nofollow noopener"' : ""} style="color:${C.accent};font-weight:600">${esc(renew.label)}</a>` +
-            (renew.disclosure ? `<br><span style="color:${C.faint};font-size:13px">${esc(renew.disclosure)}</span>` : ""),
+          `<a href="${esc(absoluteUrl(link.href))}"${link.partner ? ' rel="sponsored nofollow noopener"' : ""} style="color:${C.sign};font-weight:700">${esc(link.label)}</a>` +
+            (link.disclosure ? `<br><span style="color:${C.soft};font-size:13px">${esc(link.disclosure)}</span>` : ""),
         ) +
-        (last ? p(esc(last), `color:${C.soft};font-size:14px`) : ""),
-      why,
-      links: f,
+        "</div>"
+      );
+    })
+    .join("");
+
+  return {
+    subject,
+    text: [...text, `Всички срокове: ${garageUrl}`, "", "--", why, `Спиране на напомнянията: ${unsubscribe}`, unofficial].join("\n"),
+    html: layout({
+      preheader: items.length === 1 ? `${lastDay(first)} ${formatBgDate(first.validTo)}` : items.map((i) => `${KIND_TEXT[i.kind].short} ${formatDaysLeft(i.daysLeft)}`).join(", "),
+      heading,
+      body: html + button(garageUrl, "Отвори гаража"),
+      footer: `${esc(why)} <a href="${esc(unsubscribe)}" style="color:${C.soft}">Спри напомнянията</a><br>${esc(unofficial)}`,
     }),
-    headers: unsubscribeHeaders(f.manageToken),
+    // RFC 8058: пощенските клиенти показват собствен бутон „Отписване“ и го изпълняват с един POST
+    headers: { "List-Unsubscribe": `<${unsubscribe}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
   };
 }

@@ -1,7 +1,6 @@
 ---
-import "@fontsource-variable/inter/index.css";
-import "@fontsource/oswald/500.css";
-import "@fontsource/oswald/600.css";
+import "@fontsource-variable/sofia-sans/index.css";
+import "@fontsource-variable/sofia-sans-condensed/index.css";
 import "@/styles/global.css";
 import Header from "@/components/Header.astro";
 import Footer from "@/components/Footer.astro";
@@ -75,7 +74,19 @@ const baseSchema = [
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
     <link rel="sitemap" href="/sitemap-index.xml" />
-    <meta name="theme-color" content="#f7f9fb" />
+    <meta name="theme-color" content="#00603a" />
+
+    <!-- Номерът от споделен линк (?plate=…) се маха от адреса, преди статистиката и
+         рекламите да го прочетат: те виждат само адреса на страницата. -->
+    <script is:inline>
+      (function () {
+        var url = new URL(location.href);
+        if (!url.searchParams.has("plate")) return;
+        window.__plate = url.searchParams.get("plate");
+        url.searchParams.delete("plate");
+        history.replaceState(null, "", url);
+      })();
+    </script>
 
     <!-- Google tag (gtag.js) — зарежда се само при съгласие от банера за бисквитки -->
     {analytics && <script is:inline>
@@ -119,8 +130,9 @@ const baseSchema = [
     <script is:inline type="application/ld+json" set:html={JSON.stringify(baseSchema)} />
   </head>
   <body class="flex min-h-screen flex-col">
+    <a href="#main" class="sr-only z-50 bg-white p-3 font-bold text-sign focus:not-sr-only focus:absolute">Към съдържанието</a>
     <Header />
-    <main class="flex-1">
+    <main id="main" class="flex-1">
       <slot />
     </main>
     <Footer />

@@ -19,6 +19,19 @@ export function sofiaDate(at: Date): string {
   return SOFIA.format(at);
 }
 
+const SOFIA_CLOCK = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/Sofia",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hourCycle: "h23",
+});
+
+/** Часът в България за даден момент → "ЧЧ:ММ:СС". */
+export function sofiaTime(at: Date): string {
+  return SOFIA_CLOCK.format(at);
+}
+
 function isRealDate(date: string): boolean {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
   if (!m) return false;
@@ -44,6 +57,17 @@ export function expiryDate(validTo: unknown): string | null {
   return isRealDate(date) ? date : null;
 }
 
+/**
+ * Изтекъл ли е срокът към `at`. Регистрите пращат българско време без зона,
+ * затова се сравнява с часовника в София, а не с UTC на Worker-а — важно е за
+ * еднодневните винетки, които свършват в точен час. Само дата важи до края на деня.
+ */
+export function hasPassed(validTo: string, at: Date): boolean {
+  if (/(Z|[+-]\d{2}:?\d{2})$/i.test(validTo) && validTo.includes("T")) return Date.parse(validTo) < at.getTime();
+  const end = validTo.includes("T") ? validTo.slice(0, 19) : `${validTo}T23:59:59`;
+  return end < `${sofiaDate(at)}T${sofiaTime(at)}`;
+}
+
 /** Цели календарни дни от `from` до `to` (и двете "ГГГГ-ММ-ДД"). */
 export function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS);
@@ -59,16 +83,16 @@ export const MAX_LEAD_DAYS = 3 * 366 + 31;
 export type ReminderStep = "14" | "3" | "1";
 
 /**
- * Кои напомняния има смисъл да се пратят, ако заявката е направена на
- * `signupDay` за срок, изтичащ на `validTo`:
+ * Кои напомняния има смисъл да се пратят за срок, изтичащ на `validTo`, ако
+ * сме го научили на `knownSince`:
  *
  *   над 14 дни        → 14 дни и 3 дни преди
  *   от 4 до 14 дни    → само 3 дни преди (14-дневното вече е в миналото)
  *   2 или 3 дни       → едно, в деня преди изтичането (кратки винетки)
- *   до 1 ден          → нищо: няма кога да напомним, не предлагаме
+ *   до 1 ден          → нищо: няма кога да напомним
  */
-export function reminderPlan(validTo: string, signupDay: string): ReminderStep[] {
-  const lead = daysBetween(signupDay, validTo);
+export function reminderPlan(validTo: string, knownSince: string): ReminderStep[] {
+  const lead = daysBetween(knownSince, validTo);
   if (lead > MAX_LEAD_DAYS) return [];
   if (lead > 14) return ["14", "3"];
   if (lead >= 4) return ["3"];
@@ -78,7 +102,8 @@ export function reminderPlan(validTo: string, signupDay: string): ReminderStep[]
 
 export interface DueInput {
   valid_to: string;
-  checked_on: string;
+  /** Денят, в който сме научили датата */
+  known_since: string;
   sent_14_at: string | null;
   sent_3_at: string | null;
   sent_1_at: string | null;
@@ -96,7 +121,7 @@ export interface DueInput {
 export function dueStep(row: DueInput, today: string): ReminderStep | null {
   const left = daysBetween(today, row.valid_to);
   if (left < 0) return null;
-  const plan = reminderPlan(row.valid_to, row.checked_on);
+  const plan = reminderPlan(row.valid_to, row.known_since);
   if (plan.includes("14") && !row.sent_14_at && left <= 14 && left >= 4) return "14";
   if (plan.includes("3") && !row.sent_3_at && left <= 3) return "3";
   if (plan.includes("1") && !row.sent_1_at && left <= 1) return "1";
@@ -114,20 +139,14 @@ export function formatBgDate(date: string): string {
   return `${d} ${MONTHS[(m ?? 1) - 1]} ${y} г.`;
 }
 
+/** 1 → "1 ден", 5 → "5 дни" */
+export const daysText = (n: number) => (n === 1 ? "1 ден" : `${n} дни`);
+
 /** 0 → "днес", 1 → "утре", N → "след N дни" */
 export function formatDaysLeft(left: number): string {
   if (left <= 0) return "днес";
   if (left === 1) return "утре";
   return `след ${left} дни`;
-}
-
-/** Кога ще пишем — за офертата под резултата и за страницата за потвърждение. */
-export function describePlan(plan: ReminderStep[], validTo: string): string {
-  const date = formatBgDate(validTo);
-  if (plan.includes("14")) return `Ще ви пишем 14 дни и 3 дни преди ${date}`;
-  if (plan.includes("3")) return `Ще ви пишем 3 дни преди ${date}`;
-  if (plan.includes("1")) return `Ще ви пишем в деня преди ${date}`;
-  return "";
 }
 
 /** Завършва изречение с точка — освен ако вече свършва с такава („… 2027 г.“ не получава втора). */

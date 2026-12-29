@@ -36,58 +36,48 @@ const faqItems = [
 <Base {title} {description}>
   <Breadcrumbs crumbs={[{ href: "/globi/proverka", label: "Проверка на глоби" }]} />
 
-  <section class="mx-auto max-w-5xl px-4 pt-6 sm:px-6">
-    <div class="mx-auto max-w-2xl text-center">
-      <h1 class="text-3xl sm:text-4xl">Проверка на глоби за винетки и от КАТ</h1>
-      <p class="mt-3 text-ink-soft sm:text-lg">
+  <section class="wrap pt-6">
+    <div class="column">
+      <h1>Проверка на глоби за винетки и от КАТ</h1>
+      <p class="mt-3 text-lg">
         Глобите изискват идентификация с лични данни, затова официалните системи нямат публична справка по
         номер. Ето всички работещи начини — стъпка по стъпка.
       </p>
     </div>
   </section>
 
-  <section class="mx-auto max-w-3xl px-4 py-10 sm:px-6">
-    <div class="space-y-5">
-      <div class="card p-6 sm:p-7">
-        <p class="font-plate text-3xl font-semibold text-accent">1</p>
-        <h2 class="mt-1 text-xl font-semibold">Онлайн през МВР (най-бързо)</h2>
-        <ol class="mt-3 list-decimal space-y-2 pl-5 text-[0.95rem] leading-relaxed text-ink-soft">
-          <li>Отворете <a href={OFFICIAL_SOURCES.mvr.checkUrl} rel="nofollow noopener" class="font-medium text-accent underline decoration-accent/30 underline-offset-2">e-uslugi.mvr.bg</a> → „Проверка на задължения“;</li>
-          <li>Въведете ЕГН и номер на свидетелството за управление;</li>
-          <li>Виждате всички неплатени фишове и наказателни постановления — с номер, дата и сума;</li>
-          <li>Плащате директно с карта, без такса.</li>
-        </ol>
-      </div>
+  <section class="wrap py-10">
+    <div class="prose-app">
+      <h2>Онлайн през МВР, най-бързо</h2>
+      <ol>
+        <li>Отворете <a href={OFFICIAL_SOURCES.mvr.checkUrl} rel="nofollow noopener">e-uslugi.mvr.bg</a> и изберете „Проверка на задължения“;</li>
+        <li>Въведете ЕГН и номер на свидетелството за управление;</li>
+        <li>Виждате всички неплатени фишове и наказателни постановления с номер, дата и сума;</li>
+        <li>Плащате направо с карта, без такса.</li>
+      </ol>
 
-      <div class="card p-6 sm:p-7">
-        <p class="font-plate text-3xl font-semibold text-accent">2</p>
-        <h2 class="mt-1 text-xl font-semibold">С ПИК на НАП</h2>
-        <p class="mt-3 text-[0.95rem] leading-relaxed text-ink-soft">
-          Ако имате персонален идентификационен код от НАП, в портала на агенцията виждате и предадените за
-          събиране стари глоби (тези, които вече са при НАП/ЧСИ). ПИК се издава безплатно във всеки офис на
-          НАП за минути.
-        </p>
-      </div>
+      <h2>С ПИК на НАП</h2>
+      <p>
+        Ако имате персонален идентификационен код от НАП, в портала на агенцията виждате и старите глоби, които
+        вече са предадени за събиране на НАП или ЧСИ. ПИК се издава безплатно във всеки офис на НАП за минути.
+      </p>
 
-      <div class="card p-6 sm:p-7">
-        <p class="font-plate text-3xl font-semibold text-accent">3</p>
-        <h2 class="mt-1 text-xl font-semibold">На гише в КАТ</h2>
-        <p class="mt-3 text-[0.95rem] leading-relaxed text-ink-soft">
-          Във всяко звено „Пътна полиция“ с лична карта получавате пълна справка и можете да платите на
-          място с карта. Това е и единственият начин, ако нямате българско СУМПС.
-        </p>
-      </div>
-    </div>
+      <h2>На гише в КАТ</h2>
+      <p>
+        Във всяко звено „Пътна полиция“ с лична карта получавате пълна справка и можете да платите на място с
+        карта. Това е и единственият начин, ако нямате българско СУМПС.
+      </p>
 
-    <div class="card mt-8 border-l-4 border-l-accent p-5 text-sm leading-relaxed text-ink-soft">
-      <strong class="text-ink">Защо тук няма поле за проверка по номер?</strong> Справките за глоби съдържат
-      лични данни и официалните системи изискват идентификация (ЕГН + документ). Ние не събираме и не
-      съхраняваме такива данни — затова ви водим директно към официалните канали. Винетката, ГО и ГТП обаче
-      се проверяват публично — <a href="/" class="font-medium text-accent underline decoration-accent/30 underline-offset-2">проверете ги за 10 секунди тук</a>.
+      <h2>Защо тук няма поле за проверка по номер</h2>
+      <p>
+        Справките за глоби съдържат лични данни и официалните системи искат ЕГН и документ. Ние не събираме
+        такива данни, затова ви водим към официалните канали. Винетката, ГО и ГТП се проверяват публично:
+        <a href="/">проверете ги по номер тук</a>.
+      </p>
     </div>
   </section>
 
-  <section class="mx-auto max-w-5xl px-4 pb-10 sm:px-6">
+  <section class="wrap pb-10">
     <Faq items={faqItems} />
   </section>
 </Base>

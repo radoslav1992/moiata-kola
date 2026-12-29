@@ -1,7 +1,7 @@
 // Изключено състояние (няма D1 и EMAIL binding) върху Node build-а — пуска се след
 // `npm run build`, както останалите тестове върху dist/. Стартира dist/server/entry.mjs
-// и проверява: сайтът работи както преди, офертата за напомняне не се появява,
-// маршрутите на напомнянията са 404, а /za-firmi показва описанието без формата.
+// и проверява: проверките работят, входът отговаря с 404, личните страници водят към
+// /napomnyane, а /za-firmi показва описанието без формата.
 // Включеното състояние се проверява със scripts/check-worker.mjs срещу wrangler dev.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -39,37 +39,37 @@ after(() => server?.kill());
 const get = (path, init) => fetch(base + path, { redirect: "manual", ...init });
 const decode = (s) => s.replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"');
 
-test("маршрутите на напомнянията отговарят с 404, докато не са настроени", { skip }, async () => {
-  assert.equal((await get("/api/reminders/challenge")).status, 404);
-  const signup = await get("/api/reminders", {
-    method: "POST",
-    headers: { "content-type": "application/json", origin: base },
-    body: JSON.stringify({ email: "ivan@example.com", plate: "CB1234AB", kind: "vignette", validTo: "2027-03-12", consent: true }),
-  });
-  assert.equal(signup.status, 404);
-  for (const action of ["potvarzhdenie", "otpisvane", "iztrivane", "drugo"]) {
-    const res = await get(`/napomnyane/${action}?t=abcdefghijklmnopqrstuvwxyz`);
-    assert.equal(res.status, 404, action);
-    const html = await res.text();
-    assert.match(html, /<meta name="robots" content="noindex/);
-    assert.ok(!html.includes("data-reminder-page"), "без разметка на напомнянията");
+test("без база входът е 404, а личните страници водят към /napomnyane", { skip }, async () => {
+  assert.equal((await get("/api/account/challenge")).status, 404);
+  for (const path of ["/api/account/start", "/api/account/verify"]) {
+    const res = await get(path, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: base },
+      body: JSON.stringify({ email: "ivan@example.com", plate: "CB1234AB" }),
+    });
+    assert.equal(res.status, 404, path);
   }
-  const post = await get("/napomnyane/otpisvane?t=abcdefghijklmnopqrstuvwxyz", { method: "POST" });
-  assert.equal(post.status, 404);
+  for (const path of ["/garazh", "/vhod?t=abcdefghijklmnopqrstuvwxyz", "/napomnyane/otpisvane?u=1.abc"]) {
+    for (const method of ["GET", "POST"]) {
+      const res = await get(path, { method, headers: { origin: base } });
+      assert.equal(res.status, 303, `${method} ${path}`);
+      assert.equal(res.headers.get("location"), "/napomnyane");
+    }
+  }
 });
 
-test("проверките не обявяват напомняния и статичните страници нямат разметка на офертата", { skip }, async () => {
+test("проверките казват, че напомнянията са изключени, и страниците не ги обещават сами", { skip }, async () => {
   const res = await get("/api/check/inspection?plate=CB1234AB");
   assert.equal(res.status, 200);
   assert.equal(res.headers.get("x-reminders"), null);
   assert.equal((await res.json()).status, "manual");
 
+  // мястото за предложението е празно и скрито; пълни го скриптът след x-reminders: on
   const client = join(dist, "client");
   for (const page of ["index.html", "vinetka/proverka.html", "gtp/proverka.html", "grazhdanska-otgovornost/proverka.html"]) {
     const html = readFileSync(join(client, page), "utf8");
-    assert.ok(!/data-reminder-offer|Напомнете ми|name="consent"/.test(html), page);
+    assert.match(html, /<[a-z]+[^>]*data-follow[^>]*hidden|<[a-z]+[^>]*hidden[^>]*data-follow/, page);
   }
-  // офертата живее само в клиентския скрипт и се показва след заглавие x-reminders: on
   const scripts = readdirSync(join(client, "_astro")).filter((f) => f.endsWith(".js"));
   assert.ok(scripts.some((f) => readFileSync(join(client, "_astro", f), "utf8").includes("x-reminders")));
 });

@@ -17,6 +17,8 @@ export async function getStaticPaths() {
 const { article } = Astro.props;
 const { Content } = await render(article);
 const { title, description, pubDate, updatedDate, faq, tool, toolLabel, category } = article.data;
+// Google реже около 60-ия знак: името на сайта се добавя само когато има място
+const fullTitle = `${title} | ${SITE.name}`;
 
 const articleSchema = {
   "@context": "https://schema.org",
@@ -37,7 +39,7 @@ const related = (await getCollection("statii"))
 ---
 
 <Base
-  title={`${title} | ${SITE.name}`}
+  title={fullTitle.length <= 60 ? fullTitle : title}
   {description}
   schema={[articleSchema]}
   ogType="article"
@@ -46,10 +48,10 @@ const related = (await getCollection("statii"))
 >
   <Breadcrumbs crumbs={[{ href: "/statii", label: "Статии" }, { label: title }]} />
 
-  <article class="mx-auto max-w-3xl px-4 pt-6 sm:px-6">
-    <header>
-      <h1 class="text-3xl sm:text-4xl">{title}</h1>
-      <p class="mt-3 text-sm text-ink-faint">
+  <article class="wrap pt-6">
+    <header class="max-w-[46rem]">
+      <h1>{title}</h1>
+      <p class="mt-3 text-ink-soft">
         Обновена на
         <time datetime={(updatedDate ?? pubDate).toISOString()}>
           {(updatedDate ?? pubDate).toLocaleDateString("bg-BG", { day: "numeric", month: "long", year: "numeric" })}
@@ -63,18 +65,16 @@ const related = (await getCollection("statii"))
 
     <AdSlot format="rectangle" class="mt-10" />
 
-    <aside class="card mt-10 flex flex-col items-start gap-4 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-7">
-      <div>
-        <p class="text-lg font-semibold">Проверете за 10 секунди</p>
-        <p class="mt-1 text-sm text-ink-soft">Безплатно, по регистрационен номер, без регистрация.</p>
-      </div>
-      <a href={tool} class="btn-primary shrink-0">{toolLabel}</a>
+    <aside class="column mt-10 border-t-2 border-ink pt-5">
+      <p class="font-road text-2xl leading-tight font-extrabold">Проверете колата си</p>
+      <p class="mt-1">Безплатно, по регистрационен номер и без регистрация.</p>
+      <a href={tool} class="btn-primary mt-4">{toolLabel}</a>
     </aside>
   </article>
 
   {
     faq.length > 0 && (
-      <section class="mx-auto max-w-3xl px-4 pt-12 sm:px-6">
+      <section class="wrap pt-12">
         <Faq items={faq} />
       </section>
     )
@@ -82,21 +82,21 @@ const related = (await getCollection("statii"))
 
   {
     related.length > 0 && (
-      <section class="mx-auto max-w-3xl px-4 py-12 sm:px-6">
-        <h2 class="text-xl font-semibold">Четете още</h2>
-        <div class="mt-4 grid gap-4 sm:grid-cols-2">
+      <section class="wrap py-12">
+        <h2>Четете още</h2>
+        <ul class="rows column mt-4">
           {related.map((a) => (
-            <a href={`/statii/${a.id}`} class="card group p-5 transition-colors hover:border-accent">
-              <p class="font-semibold group-hover:text-accent">{a.data.title}</p>
-              <p class="mt-2 line-clamp-2 text-sm text-ink-soft">{a.data.description}</p>
-            </a>
+            <li class="py-4">
+              <a href={`/statii/${a.id}`} class="link">{a.data.title}</a>
+              <p class="mt-1 text-ink-soft">{a.data.description}</p>
+            </li>
           ))}
-        </div>
+        </ul>
       </section>
     )
   }
 
-  <section class="mx-auto max-w-3xl px-4 pb-12 sm:px-6">
+  <section class="wrap pb-12">
     <AdSlot format="native" />
   </section>
 </Base>

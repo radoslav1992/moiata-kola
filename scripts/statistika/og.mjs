@@ -18,11 +18,11 @@ const monthLabel = `${MONTHS[Number(monthNum) - 1]} ${year}`;
 const share = Math.round(age.national.over15Share);
 
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630">
-  <rect width="1200" height="630" fill="#f7f9fb"/>
-  <text x="600" y="295" text-anchor="middle" font-family="DejaVu Sans" font-weight="bold" font-size="230" fill="#003d99">${share}%</text>
-  <text x="600" y="395" text-anchor="middle" font-family="DejaVu Sans" font-weight="bold" font-size="38" fill="#101a28">от колите в България са по-стари от 15 години</text>
-  <text x="600" y="500" text-anchor="middle" font-family="DejaVu Sans" font-size="28" fill="#7b8a9e">Автомобилна статистика · данни от МВР, ${monthLabel}</text>
-  <text x="600" y="560" text-anchor="middle" font-family="DejaVu Sans" font-weight="bold" font-size="30" fill="#003d99">ponomer.com/statistika</text>
+  <rect width="1200" height="630" fill="#00603a"/>
+  <text x="600" y="295" text-anchor="middle" font-family="DejaVu Sans" font-weight="bold" font-size="230" fill="#ffffff">${share}%</text>
+  <text x="600" y="395" text-anchor="middle" font-family="DejaVu Sans" font-weight="bold" font-size="38" fill="#ffffff">от колите в България са по-стари от 15 години</text>
+  <text x="600" y="500" text-anchor="middle" font-family="DejaVu Sans" font-size="28" fill="#cfe3d8">Автомобилна статистика · данни от МВР, ${monthLabel}</text>
+  <text x="600" y="560" text-anchor="middle" font-family="DejaVu Sans" font-weight="bold" font-size="30" fill="#ffcc00">ponomer.com/statistika</text>
 </svg>`;
 
 try {

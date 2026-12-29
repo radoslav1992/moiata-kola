@@ -1,0 +1,73 @@
+---
+/**
+ * Спиране на напомнянията от връзка в писмо. Работи без вход: адресът носи
+ * подписан номер на профила. GET само показва; спирането е с POST — или от
+ * бутона, или направо от пощенската услуга (List-Unsubscribe-Post, RFC 8058),
+ * която не праща Origin. Затова само спирането минава без проверка на произхода.
+ */
+import Base from "@/layouts/Base.astro";
+import { runtimeEnv } from "@/lib/runtime-env";
+import { SITE } from "@/lib/site";
+import { clearedCookies, deleteAccount, findUser, maskEmail, setMail } from "@/lib/reminders/accounts";
+import { sameOrigin } from "@/lib/reminders/api";
+import { readSignedUser, serverSecret } from "@/lib/reminders/crypto";
+import { redirect } from "@/lib/reminders/garage-page";
+import { accountsReady } from "@/lib/reminders/types";
+
+export const prerender = false;
+
+const env = await runtimeEnv();
+if (!(await accountsReady(env))) return redirect("/napomnyane");
+const db = env!.DB!;
+const id = await readSignedUser(await serverSecret(db), Astro.url.searchParams.get("u"));
+let user = id === null ? null : await findUser(db, id);
+
+if (user && Astro.request.method === "POST") {
+  const action = String((await Astro.request.formData().catch(() => new FormData())).get("action") ?? "off");
+  if (action !== "off" && !sameOrigin(Astro.request)) return new Response("Заявката беше отхвърлена.", { status: 403 });
+  if (action === "delete") {
+    await deleteAccount(db, user);
+    return redirect("/napomnyane?iztrit=1", clearedCookies());
+  }
+  await setMail(db, user.id, action === "on", new Date());
+  user = await findUser(db, user.id);
+}
+
+Astro.response.headers.set("cache-control", "no-store");
+Astro.response.headers.set("referrer-policy", "same-origin");
+---
+
+<Base title={`Спиране на напомнянията | ${SITE.name}`} description="Спиране на писмата с напомняния." noindex analytics={false}>
+  <section class="wrap py-12">
+    {
+      !user ? (
+        <>
+          <h1>Няма какво да спираме</h1>
+          <p class="column mt-3 text-lg">Профилът, за който е тази връзка, е изтрит. Повече писма няма да получавате.</p>
+          <a href="/" class="btn-secondary mt-6">Към проверките</a>
+        </>
+      ) : user.mail_off_at ? (
+        <>
+          <h1>Напомнянията са спрени</h1>
+          <p class="column mt-3 text-lg">
+            Няма да пишем повече на {maskEmail(user.email)}. Колите и сроковете ви остават в гаража, ако ви потрябват.
+          </p>
+          <form method="post" class="mt-6 flex flex-wrap gap-3">
+            <button name="action" value="on" class="btn-secondary">Включи ги пак</button>
+            <button name="action" value="delete" class="btn-secondary border-bad text-bad hover:bg-white">Изтрий профила и колите</button>
+          </form>
+        </>
+      ) : (
+        <>
+          <h1>Спиране на напомнянията</h1>
+          <p class="column mt-3 text-lg">
+            Ще спрем писмата за всички коли към {maskEmail(user.email)}. Ако искате да махнете само една кола, направете го в <a href="/garazh" class="link">гаража</a>.
+          </p>
+          <form method="post" class="mt-6">
+            <button name="action" value="off" class="btn-primary">Спри напомнянията</button>
+          </form>
+        </>
+      )
+    }
+  </section>
+</Base>

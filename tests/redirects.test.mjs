@@ -9,7 +9,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { ON_DEMAND_PAGES } from "./on-demand-pages.mjs";
+import { ON_DEMAND_PAGES, PRIVATE_PAGES } from "./on-demand-pages.mjs";
 
 const root = new URL("../", import.meta.url);
 const client = new URL("dist/client/", root);
@@ -149,12 +149,11 @@ test("worker маршрутите (/api/*) не се пренасочват в �
     "/api/check/vignette",
     "/api/gtp/captcha",
     "/api/gtp/check",
-    "/api/reminders",
-    "/api/reminders/challenge",
-    "/napomnyane/potvarzhdenie",
-    "/napomnyane/otpisvane",
-    "/napomnyane/iztrivane",
+    "/api/account/challenge",
+    "/api/account/start",
+    "/api/account/verify",
     ...ON_DEMAND_PAGES,
+    ...PRIVATE_PAGES,
   ];
   for (const path of routes) {
     assert.equal(matchRedirect(rules, path), null, path);

@@ -1,0 +1,26 @@
+<!doctype html>
+<!-- Източникът на public/og-default.png (1200×630). При промяна: отворете файла в Chromium
+     с прозорец 1200×630, мащаб 1, и запишете снимка. Шрифтовете са от node_modules. -->
+<html lang="bg"><head><meta charset="utf-8"><style>
+@font-face{font-family:Road;src:url(../node_modules/@fontsource-variable/sofia-sans-condensed/files/sofia-sans-condensed-cyrillic-wght-normal.woff2);font-weight:1 1000;unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:Road;src:url(../node_modules/@fontsource-variable/sofia-sans-condensed/files/sofia-sans-condensed-latin-wght-normal.woff2);font-weight:1 1000;unicode-range:U+0000-00FF,U+2000-206F}
+*{box-sizing:border-box;margin:0}
+body{width:1200px;height:630px;background:#00603a;color:#fff;font-family:Road;padding:26px}
+.sign{height:100%;border:5px solid #fff;border-radius:26px;padding:44px 56px;display:flex;flex-direction:column;justify-content:space-between}
+.plate{display:inline-flex;align-self:flex-start;background:#fff;color:#1f2623;border-radius:14px;overflow:hidden;font-weight:700;font-size:112px;line-height:1.1;letter-spacing:.03em}
+.eu{background:#003399;color:#fff;font-size:30px;letter-spacing:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:74px}
+.eu svg{width:44px;height:44px;fill:#fc0}
+.num{padding:6px 34px 0}
+.row{display:flex;justify-content:space-between;align-items:baseline;font-weight:650;font-size:66px;line-height:1.28}
+.row b{font-weight:700}
+.soon{background:#ffc21a;color:#1f2623;border-radius:10px;padding:0 18px;margin-right:-18px}
+.foot{font-size:36px;font-weight:500;color:#d5e8dd}
+</style></head><body><div class="sign">
+<div class="plate"><div class="eu"><svg viewBox="0 0 24 24" id="s"></svg>BG</div><div class="num">CB 1234 AB</div></div>
+<div><div class="row"><span>Винетка</span><b>128 дни</b></div>
+<div class="row"><span>Гражданска</span><b class="soon">9 дни</b></div>
+<div class="row"><span>ГТП</span><b>41 дни</b></div></div>
+<div class="foot">ponomer.com: проверка по номер и напомняне по имейл</div>
+</div><script>
+document.getElementById("s").innerHTML=Array.from({length:12},(_,i)=>{const a=i/6*Math.PI;return `<circle cx="${12+8.5*Math.sin(a)}" cy="${12-8.5*Math.cos(a)}" r="1.5"/>`}).join("");
+</script></body></html>

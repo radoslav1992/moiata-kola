@@ -1,0 +1,28 @@
+---
+/** Зеленият знак в началото на страниците с проверка: заглавие, табела за номера и резултати. */
+import PlateCheck from "./PlateCheck.astro";
+import AdSlot from "./AdSlot.astro";
+
+interface Props {
+  title: string;
+  checks: ("vignette" | "insurance" | "inspection")[];
+  buttonLabel: string;
+  ad?: "rectangle" | "leaderboard";
+}
+
+const { title, checks, buttonLabel, ad } = Astro.props;
+---
+
+<section class="sign on-sign">
+  <div class="mx-auto w-full max-w-5xl px-2.5 pt-1 pb-2.5 sm:px-8 sm:pb-8">
+    <div class="sign-frame">
+      <h1>{title}</h1>
+      <p class="mt-3 mb-6 max-w-[38rem] text-lg leading-snug sm:text-xl"><slot /></p>
+      <PlateCheck {checks} {buttonLabel} />
+      <slot name="note" />
+    </div>
+  </div>
+</section>
+<!-- Допълнителната табелка: предложението за напомняне идва тук след резултат -->
+<div class="wrap"><div class="column pt-5" data-follow hidden></div></div>
+{ad && <AdSlot format={ad} afterCheck class="mt-8 px-5" />}

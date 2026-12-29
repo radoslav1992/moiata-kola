@@ -1,4 +1,4 @@
-import type { CheckResult } from "./types";
+import type { CheckResult } from "./types.ts";
 
 /**
  * Кеш на резултатите от проверки: Cloudflare KV в продукция (binding CHECK_CACHE,

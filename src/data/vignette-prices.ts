@@ -8,14 +8,19 @@
  * Тарифа в сила от 1 август 2026 г. (+30%); еднодневната винетка за леки
  * автомобили съществува от 3 февруари 2026 г.
  */
-export const PRICES_UPDATED = "2026-10-14";
-export const PRICES_UPDATED_HUMAN = "14 октомври 2026 г.";
+export const PRICES_UPDATED = "2026-12-29";
+export const PRICES_UPDATED_HUMAN = "29 декември 2026 г.";
 export const PRICES_EFFECTIVE_HUMAN = "1 август 2026 г.";
 /** Датата, от която важи тарифата — от нея се изчисляват годината и „1 август“ в заглавията */
 export const PRICES_EFFECTIVE = "2026-08-01";
 const effectiveDate = new Date(`${PRICES_EFFECTIVE}T00:00:00Z`);
-/** "2026" */
-export const PRICES_YEAR = effectiveDate.getUTCFullYear();
+/**
+ * Последната година, за която сме проверили, че тарифата важи (на 29.12.2026 г. нова
+ * за 2027 г. не е обявена). Сменя се на ръка, заедно с PRICES_UPDATED.
+ */
+export const PRICES_LAST_YEAR = 2027;
+/** "2026–2027": годините, за които важат цените — така заглавията отговарят и на двете търсения */
+export const PRICES_YEAR = [...new Set([effectiveDate.getUTCFullYear(), PRICES_LAST_YEAR])].join("–");
 /** "1 август" */
 export const PRICES_EFFECTIVE_SHORT = effectiveDate.toLocaleDateString("bg-BG", {
   day: "numeric",

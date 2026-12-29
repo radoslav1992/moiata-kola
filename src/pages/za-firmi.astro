@@ -67,20 +67,18 @@ const features = [
   },
 ];
 
-const input =
-  "mt-1.5 w-full rounded-lg border border-line-strong bg-white px-4 py-2.5 text-base text-ink outline-none focus:border-accent";
-const choice = "flex items-start gap-2.5 rounded-lg border border-line bg-white px-3 py-2.5 text-sm text-ink has-checked:border-accent has-checked:bg-accent-soft";
-const fieldError = "mt-1.5 text-sm text-bad";
+const input = "field mt-1.5";
+const choice =
+  "flex cursor-pointer items-start gap-2.5 rounded-lg border-2 border-line-strong bg-white px-3 py-2.5 has-checked:border-sign has-checked:bg-sign-soft";
+const fieldError = "mt-1.5 font-semibold text-bad";
 ---
 
 <Base {title} {description}>
   <Breadcrumbs crumbs={[{ href: "/za-firmi", label: "За фирми и автопаркове" }]} />
 
-  <section class="mx-auto max-w-3xl px-4 pt-6 sm:px-6">
-    <p class="inline-flex items-center rounded-full bg-warn-soft px-3 py-1 text-xs font-semibold text-warn">
-      Планирана услуга — още не е налична
-    </p>
-    <h1 class="mt-3 text-3xl sm:text-4xl">За фирми и автопаркове</h1>
+  <section class="wrap pt-6">
+    <h1>За фирми и автопаркове</h1>
+    <p class="mt-3 text-lg font-bold">Планирана услуга — още не е налична</p>
     <div class="prose-app mt-4">
       <p>
         Когато колите са повече от една — таксита, куриерски бусове, автомобили под наем, лизингови или
@@ -94,21 +92,21 @@ const fieldError = "mt-1.5 text-sm text-bad";
     </div>
   </section>
 
-  <section class="mx-auto max-w-5xl px-4 pt-8 sm:px-6">
-    <h2 class="text-2xl">Какво бихме направили</h2>
-    <div class="mt-5 grid gap-4 sm:grid-cols-3">
+  <section class="wrap pt-8">
+    <h2>Какво бихме направили</h2>
+    <dl class="rows column mt-4">
       {
         features.map((f) => (
-          <div class="card p-5">
-            <h3 class="text-base font-semibold">{f.title}</h3>
-            <p class="mt-2 text-sm leading-relaxed text-ink-soft">{f.text}</p>
+          <div class="py-4">
+            <dt class="font-bold">{f.title}</dt>
+            <dd class="mt-1 text-ink-soft">{f.text}</dd>
           </div>
         ))
       }
-    </div>
+    </dl>
   </section>
 
-  <section class="mx-auto max-w-3xl px-4 pt-8 sm:px-6">
+  <section class="wrap pt-8">
     <div class="prose-app">
       <h2>Какво е добре да знаете отсега</h2>
       <ul>
@@ -127,43 +125,43 @@ const fieldError = "mt-1.5 text-sm text-bad";
     </div>
   </section>
 
-  <section class="mx-auto max-w-3xl px-4 pt-10 sm:px-6" id="zapitvane">
+  <section class="wrap pt-10" id="zapitvane">
     {
       !formEnabled ? (
-        <div class="card p-6 sm:p-8" data-lead-off>
-          <h2 class="text-xl">Интересно ли ви е?</h2>
-          <p class="mt-2 text-ink-soft">
+        <div class="panel column" data-lead-off>
+          <h2>Интересно ли ви е?</h2>
+          <p class="mt-2">
             Засега не събираме отговори през сайта. Ако такава услуга би ви била полезна, пишете ни на
             <a
               href={`mailto:${SITE.email}?subject=${encodeURIComponent("За фирми и автопаркове")}`}
-              class="font-medium text-accent underline decoration-accent/30 underline-offset-2"
+              class="link"
             >{SITE.email}</a> — колко автомобила имате и какво ви трябва най-много.
           </p>
         </div>
       ) : sent ? (
-        <div class="card border-l-4 border-l-ok p-6 sm:p-8" role="status" data-lead-sent>
-          <h2 class="text-xl">Благодарим — записахме отговорите ви</h2>
-          <p class="mt-2 text-ink-soft">
+        <div class="panel column" role="status" data-lead-sent>
+          <h2>Благодарим — записахме отговорите ви</h2>
+          <p class="mt-2">
             Ще ви пишем само ако услугата бъде пусната. Ако размислите, пишете ни на
-            <a href={`mailto:${SITE.email}`} class="font-medium text-accent underline decoration-accent/30 underline-offset-2">{SITE.email}</a>
+            <a href={`mailto:${SITE.email}`} class="link">{SITE.email}</a>
             и ще изтрием записа.
           </p>
         </div>
       ) : (
-        <form method="post" action="/za-firmi#zapitvane" class="card p-5 sm:p-8" novalidate data-lead-form>
-          <h2 class="text-xl">Кажете ни дали ви трябва</h2>
-          <p class="mt-2 text-sm text-ink-soft">
+        <form method="post" action="/za-firmi#zapitvane" class="column" novalidate data-lead-form>
+          <h2>Кажете ни дали ви трябва</h2>
+          <p class="mt-2">
             Няколко въпроса, без задължение. По отговорите ще решим дали да правим услугата.
           </p>
 
           {hasErrors && (
-            <div class="mt-4 rounded-lg border border-bad/30 bg-bad-soft px-4 py-3 text-sm text-bad" role="alert">
+            <div class="mt-4 rounded-lg border-2 border-bad px-4 py-3 font-semibold text-bad" role="alert">
               {errors.form ?? "Формата не е изпратена — поправете отбелязаните полета."}
             </div>
           )}
 
           <div class="mt-5">
-            <label for="lead-email" class="text-sm font-semibold text-ink">Имейл</label>
+            <label for="lead-email" class="font-bold">Имейл</label>
             <input
               id="lead-email"
               name="email"
@@ -180,7 +178,7 @@ const fieldError = "mt-1.5 text-sm text-bad";
           </div>
 
           <div class="mt-5">
-            <label for="lead-company" class="text-sm font-semibold text-ink">
+            <label for="lead-company" class="font-bold">
               Фирма <span class="font-normal text-ink-faint">(по желание)</span>
             </label>
             <input
@@ -198,12 +196,12 @@ const fieldError = "mt-1.5 text-sm text-bad";
           </div>
 
           <fieldset class="mt-6" aria-describedby={errors.vehicles ? "lead-vehicles-error" : undefined}>
-            <legend class="text-sm font-semibold text-ink">Колко автомобила имате?</legend>
+            <legend class="font-bold">Колко автомобила имате?</legend>
             <div class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-5">
               {
                 VEHICLE_RANGES.map((r) => (
                   <label class={choice}>
-                    <input type="radio" name="vehicles" value={r.value} required checked={values.vehicles === r.value} class="mt-0.5 h-4 w-4 shrink-0 accent-accent" />
+                    <input type="radio" name="vehicles" value={r.value} required checked={values.vehicles === r.value} class="mt-0.5 h-4 w-4 shrink-0 accent-sign" />
                     <span>{r.label}</span>
                   </label>
                 ))
@@ -213,12 +211,12 @@ const fieldError = "mt-1.5 text-sm text-bad";
           </fieldset>
 
           <fieldset class="mt-6" aria-describedby={errors.needs ? "lead-needs-error" : undefined}>
-            <legend class="text-sm font-semibold text-ink">Какво ви трябва?</legend>
+            <legend class="font-bold">Какво ви трябва?</legend>
             <div class="mt-2 grid gap-2">
               {
                 NEEDS.map((n) => (
                   <label class={choice}>
-                    <input type="checkbox" name="needs" value={n.value} checked={values.needs.includes(n.value)} class="mt-0.5 h-4 w-4 shrink-0 accent-accent" />
+                    <input type="checkbox" name="needs" value={n.value} checked={values.needs.includes(n.value)} class="mt-0.5 h-4 w-4 shrink-0 accent-sign" />
                     <span>{n.label}</span>
                   </label>
                 ))
@@ -228,12 +226,12 @@ const fieldError = "mt-1.5 text-sm text-bad";
           </fieldset>
 
           <fieldset class="mt-6" aria-describedby={errors.budget ? "lead-budget-error" : undefined}>
-            <legend class="text-sm font-semibold text-ink">Колко бихте платили на месец за целия автопарк?</legend>
+            <legend class="font-bold">Колко бихте платили на месец за целия автопарк?</legend>
             <div class="mt-2 grid gap-2 sm:grid-cols-2">
               {
                 BUDGETS.map((b) => (
                   <label class={choice}>
-                    <input type="radio" name="budget" value={b.value} required checked={values.budget === b.value} class="mt-0.5 h-4 w-4 shrink-0 accent-accent" />
+                    <input type="radio" name="budget" value={b.value} required checked={values.budget === b.value} class="mt-0.5 h-4 w-4 shrink-0 accent-sign" />
                     <span>{b.label}</span>
                   </label>
                 ))
@@ -249,19 +247,19 @@ const fieldError = "mt-1.5 text-sm text-bad";
           </div>
 
           <div class="mt-6">
-            <label class="flex items-start gap-2.5 text-sm text-ink-soft">
+            <label class="flex items-start gap-2.5">
               <input
                 type="checkbox"
                 name="consent"
                 required
                 checked={values.consent}
-                class="mt-0.5 h-4 w-4 shrink-0 accent-accent"
+                class="mt-0.5 h-4 w-4 shrink-0 accent-sign"
                 aria-describedby={errors.consent ? "lead-consent-error" : undefined}
               />
               <span>
                 Съгласен съм {SITE.domain} да пази тези отговори и имейла ми, за да ми пише, ако услугата
                 бъде пусната.
-                <a href="/poveritelnost#za-firmi" class="font-medium text-accent underline decoration-accent/30 underline-offset-2">Как пазим данните</a>
+                <a href="/poveritelnost#za-firmi" class="link">Как пазим данните</a>
               </span>
             </label>
             {errors.consent && <p id="lead-consent-error" class={fieldError}>{errors.consent}</p>}

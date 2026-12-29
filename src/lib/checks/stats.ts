@@ -17,7 +17,7 @@
  * Извикването е fire-and-forget — статистиката никога не бави и не чупи
  * проверка.
  */
-import type { CheckResult } from "./types";
+import type { CheckResult } from "./types.ts";
 
 export type CheckOutcome = "valid" | "invalid" | "expiring" | "upstream-error";
 

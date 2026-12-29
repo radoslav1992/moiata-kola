@@ -1,116 +1,118 @@
-// Писмата за напомняне и връзката „какво да направя сега“: всяко писмо има връзка
-// за спиране и за изтриване, казва от коя проверка е датата, а разкритието за
-// партньорска връзка се появява само когато е зададен партньорски URL.
+// Писмата (код за вход и напомняне), редът с резултат и връзката „какво да направя
+// сега“. Писмото казва откъде е датата, има спиране с едно натискане, а разкритието
+// за партньорска връзка се появява само когато е зададен партньорски URL.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { confirmationEmail, reminderEmail, updatedEmail } from "../src/lib/reminders/email.ts";
+import { loginEmail, reminderEmail } from "../src/lib/reminders/email.ts";
 import { RENEW_LINKS, renewLink } from "../src/data/renew-links.ts";
 import { renewCtaHtml } from "../src/lib/checks/renew-cta.ts";
 
-const TOKEN = "manage-token-0123456789abcdef";
-const facts = { plate: "CB1234AB", validTo: "2027-03-12", checkedOn: "2026-11-26", manageToken: TOKEN };
+const USER = "7.c2lnbmF0dXJl";
+const item = (kind, extra = {}) => ({ kind, plate: "CB1234AB", label: null, validTo: "2027-03-12", checkedOn: "2027-02-20", daysLeft: 14, state: "confirmed", ...extra });
+const mailFor = (items, renewLinks) => reminderEmail({ items: [items].flat(), signedUser: USER, renewLinks });
 const withPartner = (kind) => ({
   ...RENEW_LINKS,
   [kind]: { ...RENEW_LINKS[kind], partnerUrl: "https://partner.example/buy?ref=ponomer", partnerName: "Партньор ООД" },
 });
 
-const allMails = () => [
-  confirmationEmail({ ...facts, kind: "vignette", plan: ["14", "3"], confirmToken: "confirm-token-0123456789abcdef" }),
-  updatedEmail({ ...facts, kind: "gtp", plan: ["3"] }),
-  reminderEmail({ ...facts, kind: "vignette", daysLeft: 14, last: false }),
-  reminderEmail({ ...facts, kind: "gtp", daysLeft: 3, last: true }),
-  reminderEmail({ ...facts, kind: "go", daysLeft: 1, last: true }),
-];
+test("кодът за вход: в темата, разделен за четене, с връзка и срок", () => {
+  const mail = loginEmail({ code: "048213", link: "link-0123456789", plate: "CB1234AB" });
+  assert.equal(mail.subject, "048213 е кодът ви за По номер");
+  assert.ok(mail.html.includes(">048 213<"));
+  for (const part of [mail.text, mail.html]) {
+    assert.ok(part.includes("https://ponomer.com/vhod?t=link-0123456789"));
+    assert.match(part, /да включим напомнянията за CB 1234 AB\./);
+    assert.match(part, /важи 20 минути и работи веднъж/);
+    assert.match(part, /Ако не сте искали код, не правете нищо/);
+  }
+  assert.equal(mail.headers, undefined, "писмото с код не е абонамент");
+});
 
-test("всяко писмо: текст и HTML, връзка за спиране и „изтрий всичко“, List-Unsubscribe", () => {
-  for (const mail of allMails()) {
-    assert.ok(mail.subject.length > 10 && mail.subject.length < 120, mail.subject);
-    for (const part of [mail.text, mail.html]) {
-      assert.ok(part.includes(`https://ponomer.com/napomnyane/otpisvane?t=${TOKEN}`), mail.subject);
-      assert.ok(part.includes(`https://ponomer.com/napomnyane/iztrivane?t=${TOKEN}`), mail.subject);
-      assert.match(part, /неофициален сайт/);
-      assert.ok(!/undefined|null|NaN|\[object/.test(part), mail.subject);
-      assert.ok(!part.includes(".."), `двойна точка в „${mail.subject}“`);
+test("всяко напомняне: текст и HTML, връзка към гаража, спиране с едно натискане", () => {
+  const states = ["confirmed", "missing", "unverified", "manual"];
+  for (const kind of ["vignette", "go", "gtp"]) {
+    for (const state of states) {
+      const mail = mailFor(item(kind, { state, daysLeft: 3 }));
+      assert.ok(mail.subject.length > 10 && mail.subject.length < 100, mail.subject);
+      for (const part of [mail.text, mail.html]) {
+        assert.ok(part.includes("https://ponomer.com/garazh"));
+        assert.ok(part.includes(`https://ponomer.com/napomnyane/otpisvane?u=${USER}`));
+        assert.match(part, /Сайтът е неофициален/);
+        assert.ok(!/undefined|null|NaN|\[object/.test(part), `${kind} ${state}`);
+        assert.ok(!part.includes(".."), `двойна точка: ${kind} ${state}`);
+      }
+      assert.match(mail.html, /^<!doctype html>/);
+      assert.equal(mail.headers["List-Unsubscribe"], `<https://ponomer.com/napomnyane/otpisvane?u=${USER}>`);
+      assert.equal(mail.headers["List-Unsubscribe-Post"], "List-Unsubscribe=One-Click");
     }
-    assert.match(mail.text, /Изтриване на всичко за този имейл/);
-    assert.match(mail.html, /Изтрий всичко за този имейл/);
-    assert.match(mail.html, /^<!doctype html>/);
-    assert.equal(mail.headers["List-Unsubscribe"], `<https://ponomer.com/napomnyane/otpisvane?t=${TOKEN}>`);
-    assert.equal(mail.headers["List-Unsubscribe-Post"], "List-Unsubscribe=One-Click");
   }
 });
 
-test("напомнянето казва какво изтича, кога и според коя проверка, и води към нова проверка", () => {
-  const mail = reminderEmail({ ...facts, kind: "vignette", daysLeft: 14, last: false });
-  assert.equal(mail.subject, "Винетката на CB1234AB изтича след 14 дни — на 12 март 2027 г.");
-  for (const part of [mail.text, mail.html]) {
-    assert.match(part, /Винетката на CB1234AB изтича след 14 дни — на 12 март 2027 г\., според проверката, направена в ponomer\.com на 26 ноември 2026 г\./);
-    assert.match(part, /Оттогава не сме проверявали отново/);
-    assert.ok(part.includes("https://ponomer.com/vinetka/proverka?plate=CB1234AB"));
+test("писмото казва какво, кога и според коя справка", () => {
+  const vignette = mailFor(item("vignette"));
+  assert.equal(vignette.subject, "Винетката на CB 1234 AB изтича след 14 дни");
+  for (const part of [vignette.text, vignette.html]) {
+    assert.match(part, /12 март 2027 г\./);
+    assert.match(part, /Проверихме днес: БГ ТОЛ показва същата дата\./);
     assert.ok(part.includes("https://ponomer.com/vinetka/kupi"));
   }
-  const gtp = reminderEmail({ ...facts, kind: "gtp", daysLeft: 3, last: true });
-  assert.equal(gtp.subject, "Техническият преглед (ГТП) на CB1234AB изтича след 3 дни — на 12 март 2027 г.");
-  assert.ok(gtp.text.includes("https://ponomer.com/gtp/proverka?plate=CB1234AB"));
-  assert.ok(gtp.text.includes("https://ponomer.com/gtp/cena"));
-  assert.match(gtp.text, /код за сигурност — въвеждате го вие/, "captcha-та на ИААА не се заобикаля");
-  const go = reminderEmail({ ...facts, kind: "go", daysLeft: 1, last: true });
-  assert.equal(go.subject, "Гражданската отговорност на CB1234AB изтича утре — на 12 март 2027 г.");
-  assert.ok(go.text.includes("https://ponomer.com/grazhdanska-otgovornost/proverka?plate=CB1234AB"));
-  assert.ok(go.text.includes("https://ponomer.com/grazhdanska-otgovornost/proverka#oferti"));
+  const go = mailFor(item("go", { daysLeft: 1 }));
+  assert.equal(go.subject, "Гражданската отговорност на CB 1234 AB изтича утре");
+  assert.match(go.text, /няма нова полица за след тази дата/);
+  assert.match(mailFor(item("vignette", { state: "unverified" })).text, /не отговори, затова датата е от справката на 20 февруари 2027 г\./);
+  const missing = mailFor(item("vignette", { state: "missing" }));
+  assert.equal(missing.subject, "Винетката на CB 1234 AB не се вижда в БГ ТОЛ");
+  assert.ok(!/изтича/.test(missing.text));
+  assert.match(missing.text, /По последната справка важеше до 12 март 2027 г\./);
+  assert.match(mailFor(item("gtp", { state: "manual" })).text, /ИААА иска код от картинка, затова не можем да проверим сами/);
 });
 
-test("по подразбиране няма партньорски връзки и няма разкритие — никъде", () => {
+test("няколко срока в едно писмо: най-близкият е първи, имената на колите личат", () => {
+  const two = mailFor([item("vignette", { daysLeft: 14 }), item("go", { daysLeft: 3, plate: "PB5678KT", label: "На мама" })]);
+  assert.equal(two.subject, "Изтичат 2 срока за 2 коли, първият след 3 дни");
+  assert.ok(two.text.indexOf("PB 5678 KT (На мама)") < two.text.indexOf("CB 1234 AB"));
+  assert.equal(mailFor([item("vignette"), item("go")]).subject, "Изтичат 2 срока за CB 1234 AB, първият след 14 дни");
+});
+
+test("името на колата се екранира в HTML-а", () => {
+  const mail = mailFor(item("vignette", { label: `<img src=x onerror="1">` }));
+  assert.ok(!mail.html.includes("<img"));
+  assert.ok(mail.html.includes("&lt;img"));
+});
+
+test("по подразбиране няма партньорски връзки и няма разкритие", () => {
   for (const kind of ["vignette", "gtp", "go"]) {
     const link = renewLink(kind);
     assert.equal(link.partner, false);
     assert.equal(link.disclosure, null);
     assert.ok(link.href.startsWith("/"), "целта е страница на сайта");
-    const mail = reminderEmail({ ...facts, kind, daysLeft: 3, last: true });
+    const mail = mailFor(item(kind));
     assert.ok(!/партньорска|sponsored/.test(mail.text + mail.html), kind);
   }
-  for (const kind of ["vignette", "insurance", "inspection"]) {
-    for (const style of ["link", "button"]) assert.ok(!/партньорска|sponsored|target=/.test(renewCtaHtml(kind, style)));
-  }
-  // картите с резултат остават същите като преди модула
-  assert.equal(renewCtaHtml("vignette", "button"), '<a href="/vinetka/kupi" class="btn-primary mt-3 w-full sm:w-auto">Купи винетка онлайн</a>');
-  assert.equal(
-    renewCtaHtml("inspection", "link"),
-    '<a href="/gtp/cena" class="mt-2 inline-block text-sm font-semibold text-accent hover:underline">Виж цените за ГТП →</a>',
-  );
+  for (const kind of ["vignette", "insurance", "inspection"]) assert.ok(!/партньорска|sponsored|target=/.test(renewCtaHtml(kind)));
+  assert.equal(renewCtaHtml("vignette"), '<a href="/vinetka/kupi" class="sign-link">Купи винетка онлайн</a>');
 });
 
-test("зададен партньорски URL: връзката сочи към партньора и има ясно разкритие — в писмото и в картата", () => {
+test("зададен партньорски URL: разкритието е и в писмото, и под резултата", () => {
   const disclosure = "Връзката е партньорска: при покупка през нея получаваме комисиона от Партньор ООД.";
-  const mail = reminderEmail({ ...facts, kind: "vignette", daysLeft: 3, last: true, renewLinks: withPartner("vignette") });
-  assert.ok(mail.text.includes("https://partner.example/buy?ref=ponomer"));
-  assert.ok(mail.text.includes(disclosure));
-  assert.ok(mail.html.includes("https://partner.example/buy?ref=ponomer"));
-  assert.ok(mail.html.includes(disclosure));
+  const mail = mailFor(item("vignette"), withPartner("vignette"));
+  for (const part of [mail.text, mail.html]) {
+    assert.ok(part.includes("https://partner.example/buy?ref=ponomer"));
+    assert.ok(part.includes(disclosure));
+  }
   assert.match(mail.html, /rel="sponsored nofollow noopener"/);
   assert.ok(!mail.text.includes("https://ponomer.com/vinetka/kupi"));
 
   // партньор само за винетки не променя писмата за ГТП и ГО
-  const other = reminderEmail({ ...facts, kind: "gtp", daysLeft: 3, last: true, renewLinks: withPartner("vignette") });
+  const other = mailFor(item("gtp"), withPartner("vignette"));
   assert.ok(!/партньорска|partner\.example/.test(other.text + other.html));
 
-  const card = renewCtaHtml("insurance", "link", withPartner("go"));
-  assert.match(card, /href="https:\/\/partner\.example\/buy\?ref=ponomer"/);
-  assert.match(card, /rel="sponsored nofollow noopener"/);
-  assert.ok(card.includes(disclosure));
+  const row = renewCtaHtml("insurance", withPartner("go"));
+  assert.match(row, /href="https:\/\/partner\.example\/buy\?ref=ponomer"/);
+  assert.match(row, /rel="sponsored nofollow noopener"/);
+  assert.ok(row.includes(disclosure));
 
   // без име на партньора се изписва домейнът му
   const unnamed = { ...RENEW_LINKS, gtp: { ...RENEW_LINKS.gtp, partnerUrl: "https://www.punkt.example/x", partnerName: "" } };
   assert.match(renewLink("gtp", unnamed).disclosure, /комисиона от punkt\.example\.$/);
-});
-
-test("писмото за потвърждение: какво е поискано, кога ще пишем и че без потвърждение нищо не тръгва", () => {
-  const mail = confirmationEmail({ ...facts, kind: "vignette", plan: ["14", "3"], confirmToken: "confirm-token-0123456789abcdef" });
-  assert.equal(mail.subject, "Потвърдете напомнянето за винетката на CB1234AB");
-  for (const part of [mail.text, mail.html]) {
-    assert.ok(part.includes("https://ponomer.com/napomnyane/potvarzhdenie?t=confirm-token-0123456789abcdef"));
-    assert.match(part, /Ще ви пишем 14 дни и 3 дни преди 12 март 2027 г\./);
-    assert.match(part, /Без потвърждение не изпращаме нищо, а заявката се изтрива след 48 часа\./);
-    assert.match(part, /Ако не сте поискали напомняне, не правете нищо\./);
-  }
 });

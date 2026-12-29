@@ -24,33 +24,32 @@ const articles = (await getCollection("statii")).sort(
 <Base {title} {description}>
   <Breadcrumbs crumbs={[{ href: "/statii", label: "Статии" }]} />
 
-  <section class="mx-auto max-w-5xl px-4 pt-6 sm:px-6">
-    <h1 class="text-3xl sm:text-4xl">Статии и ръководства</h1>
-    <p class="mt-3 max-w-2xl text-ink-soft">
-      Без увъртане: отговорът е в първите две изречения, детайлите — след него. Всяка статия води към
-      безплатна проверка.
+  <section class="wrap pt-6">
+    <h1>Статии и ръководства</h1>
+    <p class="column mt-3">
+      Отговорът е в първите две изречения, а подробностите идват след него.
     </p>
 
-    <div class="mt-8 grid gap-4 sm:grid-cols-2">
+    <ul class="rows mt-8">
       {
         articles.map((a) => (
-          <a href={`/statii/${a.id}`} class="card group flex flex-col p-6 transition-colors hover:border-accent">
-            <span class="text-xs font-semibold tracking-wide text-accent uppercase">
-              {CATEGORIES[a.data.category]}
-            </span>
-            <h2 class="mt-2 text-lg font-semibold group-hover:text-accent">{a.data.title}</h2>
-            <p class="mt-2 line-clamp-3 text-sm leading-relaxed text-ink-soft">{a.data.description}</p>
-            <time datetime={a.data.pubDate.toISOString()} class="mt-auto pt-4 text-xs text-ink-faint">
-              {(a.data.updatedDate ?? a.data.pubDate).toLocaleDateString("bg-BG", {
-                day: "numeric",
-                month: "long",
-                year: "numeric",
-              })}
-            </time>
-          </a>
+          <li class="py-5 sm:grid sm:grid-cols-[22rem_1fr] sm:gap-8">
+            <div>
+              <h2 class="text-[1.4rem] leading-tight">
+                <a href={`/statii/${a.id}`} class="link font-extrabold">{a.data.title}</a>
+              </h2>
+              <p class="mt-1 text-base text-ink-soft">
+                {CATEGORIES[a.data.category]},{" "}
+                <time datetime={a.data.pubDate.toISOString()}>
+                  {(a.data.updatedDate ?? a.data.pubDate).toLocaleDateString("bg-BG", { day: "numeric", month: "long", year: "numeric" })}
+                </time>
+              </p>
+            </div>
+            <p class="mt-2 sm:mt-0">{a.data.description}</p>
+          </li>
         ))
       }
-    </div>
+    </ul>
 
     <AdSlot format="leaderboard" class="py-10" />
   </section>

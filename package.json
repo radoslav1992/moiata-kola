@@ -18,8 +18,8 @@
     "@astrojs/cloudflare": "^13.7.0",
     "@astrojs/node": "^10.1.4",
     "@astrojs/sitemap": "^3.7.3",
-    "@fontsource-variable/inter": "^5.2.8",
-    "@fontsource/oswald": "^5.2.8",
+    "@fontsource-variable/sofia-sans": "^6.0.0",
+    "@fontsource-variable/sofia-sans-condensed": "^6.0.0",
     "@tailwindcss/postcss": "^4.3.0",
     "astro": "^6.4.6",
     "tailwindcss": "^4.3.0"

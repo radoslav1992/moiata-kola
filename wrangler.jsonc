@@ -19,16 +19,18 @@
   //   npx wrangler kv namespace create CHECK_CACHE
   // ,"kv_namespaces": [{ "binding": "CHECK_CACHE", "id": "<id от командата>" }]
 
-  // Напомняния по имейл и формата „За фирми“. Формата иска само базата (работи).
-  // Напомнянията остават изключени, докато липсва send_email (офертата не се показва,
-  // /api/reminders отговаря с 404). Стъпките са в README → „Напомняния по имейл“.
+  // Профилите („Гараж“), напомнянията по имейл и формата „За фирми“.
+  // Кодът сам проверява дали миграция 0002 е приложена (accountsReady): дотогава
+  // сайтът показва само проверките. Включването е една команда:
+  //   npx wrangler d1 migrations apply ponomer --remote
   // Базата е създадена на 26.11.2026 г. (регион EEUR), миграция 0001 е приложена.
   ,"d1_databases": [
     { "binding": "DB", "database_name": "ponomer", "database_id": "b7da473d-eba9-4654-9efa-d30c095ab49c", "migrations_dir": "migrations" }
   ]
-  // Остава: включете Email Sending за ponomer.com и разкоментирайте трите реда по-долу.
-  // ,"send_email": [{ "name": "EMAIL" }]
-  // ,"vars": { "EMAIL_FROM": "no-reply@ponomer.com" }
-  // // 07:17–10:17 българско време (зимно). Всяко пускане праща до 12 писма; изпратените не се повтарят.
-  // ,"triggers": { "crons": ["17 5-8 * * *"] }
+  // Cloudflare Email Service; домейнът ponomer.com трябва да е включен в Email Sending.
+  ,"send_email": [{ "name": "EMAIL" }]
+  ,"vars": { "EMAIL_FROM": "no-reply@ponomer.com" }
+  // 07:17–10:17 българско време зиме (08:17–11:17 лете). Всяко пускане обработва част
+  // от получателите (src/lib/reminders/cron.ts); изпратените не се повтарят.
+  ,"triggers": { "crons": ["17 5-8 * * *"] }
 }

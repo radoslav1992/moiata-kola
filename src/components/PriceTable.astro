@@ -10,41 +10,36 @@ interface Props {
 const { highlight, compact = false } = Astro.props;
 ---
 
-<div class="card overflow-hidden">
-  <table class="w-full text-left text-sm sm:text-base">
+<div class="border-t-2 border-ink">
+  <table class="w-full text-left">
     <caption class="sr-only">Цени на винетки за леки автомобили до 3,5 тона</caption>
     <thead>
-      <tr class="border-b border-line bg-canvas/60 text-xs text-ink-faint uppercase tracking-wide">
-        <th scope="col" class="px-4 py-3 font-medium sm:px-5">Винетка</th>
-        <th scope="col" class="px-4 py-3 text-right font-medium sm:px-5">Цена (EUR)</th>
-        <th scope="col" class="px-4 py-3 text-right font-medium sm:px-5">Цена (BGN)</th>
-        {!compact && <th scope="col" class="hidden px-4 py-3 font-medium sm:px-5 md:table-cell">Валидност</th>}
+      <tr class="border-b border-line-strong text-base text-ink-soft">
+        <th scope="col" class="py-2.5 pr-3 font-semibold">Винетка</th>
+        <th scope="col" class="px-3 py-2.5 text-right font-semibold">Евро</th>
+        <th scope="col" class="py-2.5 pl-3 text-right font-semibold">Лева</th>
+        {!compact && <th scope="col" class="hidden py-2.5 pl-8 font-semibold md:table-cell">Валидност</th>}
       </tr>
     </thead>
     <tbody>
       {
         VIGNETTE_PRICES.map((p) => (
-          <tr
-            class:list={[
-              "border-b border-line last:border-0",
-              p.slug === highlight && "bg-accent-soft/50",
-            ]}
-          >
-            <td class="px-4 py-3.5 font-medium text-ink sm:px-5">
-              <a href={`/vinetka/ceni/${p.slug === "trimesechna" ? "mesechna" : p.slug}`} class="hover:text-accent">
+          <tr class:list={["border-b border-line", p.slug === highlight && "bg-sign-soft"]}>
+            <td class="py-3 pr-3 font-bold">
+              <a href={`/vinetka/ceni/${p.slug === "trimesechna" ? "mesechna" : p.slug}`} class="link">
                 {p.name}
               </a>
             </td>
-            <td class="px-4 py-3.5 text-right font-semibold text-ink sm:px-5">{fmtEur(p.priceEur)}</td>
-            <td class="px-4 py-3.5 text-right text-ink-soft sm:px-5">{fmtBgn(p.priceBgn)}</td>
-            {!compact && <td class="hidden px-4 py-3.5 text-ink-soft sm:px-5 md:table-cell">{p.validity}</td>}
+            <td class="px-3 py-3 text-right font-road text-2xl leading-none font-bold tabular-nums">{fmtEur(p.priceEur)}</td>
+            <td class="py-3 pl-3 text-right text-ink-soft tabular-nums">{fmtBgn(p.priceBgn)}</td>
+            {!compact && <td class="hidden py-3 pl-8 text-base text-ink-soft md:table-cell">{p.validity}</td>}
           </tr>
         ))
       }
     </tbody>
   </table>
 </div>
-<p class="mt-3 text-xs text-ink-faint">
-  Официални цени на БГ ТОЛ за леки автомобили до 3,5 т. Последна проверка на данните:
-  <time datetime={PRICES_UPDATED}>{PRICES_UPDATED_HUMAN}</time>
+<p class="mt-3 text-base text-ink-soft">
+  Официални цени на БГ ТОЛ за леки автомобили до 3,5 т. Последна проверка:
+  <time datetime={PRICES_UPDATED} class="whitespace-nowrap">{PRICES_UPDATED_HUMAN}</time>
 </p>
