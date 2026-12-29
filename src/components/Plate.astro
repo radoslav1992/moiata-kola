@@ -1,0 +1,26 @@
+---
+/** Регистрационна табела само за показване (входното поле е в PlateCheck). */
+import { prettyPlate } from "@/lib/checks/types";
+
+interface Props {
+  plate: string;
+  class?: string;
+}
+
+const { plate, class: className = "text-3xl" } = Astro.props;
+---
+
+<span class:list={["plate", className]}>
+  <span class="plate-eu w-[0.95em] text-[0.36em]" style="width:2.4em" aria-hidden="true">
+    <svg viewBox="0 0 24 24" width="1.5em" height="1.5em" fill="currentColor">
+      {
+        Array.from({ length: 12 }, (_, i) => {
+          const a = (i / 12) * 2 * Math.PI;
+          return <circle cx={12 + 8.5 * Math.sin(a)} cy={12 - 8.5 * Math.cos(a)} r="1.5" />;
+        })
+      }
+    </svg>
+    BG
+  </span>
+  <span class="px-[0.4em] py-[0.2em] tracking-[0.04em] whitespace-nowrap">{prettyPlate(plate)}</span>
+</span>

@@ -1,3 +1,5 @@
+import { daysBetween, expiryDate, sofiaDate } from "../reminders/dates.ts";
+
 export type CheckKind = "vignette" | "insurance" | "inspection";
 
 /** Резултат, който всеки адаптер връща и който клиентът рендерира. */
@@ -12,6 +14,10 @@ export type CheckResult =
       daysLeft?: number;
       /** Допълнителен ред под статуса, напр. вид винетка или застраховател */
       detail?: string;
+      /** Купена предварително винетка: още не важи, започва на validFrom */
+      startsLater?: boolean;
+      /** Колата е освободена от винетна такса (ТЕЛК и др.) — според БГ ТОЛ */
+      exempt?: boolean;
       checkedAt: string;
     }
   | {
@@ -48,12 +54,16 @@ export function normalizePlate(raw: string): string {
     .replace(/[АВЕКМНОРСТУХ]/g, (ch) => CYR_TO_LAT[ch] ?? ch);
 }
 
+/** CB1234AB → „CB 1234 AB“ за по-четим вид */
+export const prettyPlate = (plate: string): string => plate.replace(/^([A-Z]{1,2})(\d{4})([A-Z]{1,2})$/, "$1 $2 $3");
+
 /** Български формат: 1–2 букви, 4 цифри, 1–2 букви (CB1234AB, A1234BC). */
 export function isValidBgPlate(plate: string): boolean {
   return /^[ABEKMHOPCTYX]{1,2}\d{4}[ABEKMHOPCTYX]{1,2}$/.test(plate);
 }
 
-export function daysUntil(isoDate: string): number {
-  const ms = new Date(isoDate).getTime() - Date.now();
-  return Math.ceil(ms / 86_400_000);
+/** Календарни дни до датата по българско време: 0 = изтича днес, отрицателно = изтекло. */
+export function daysUntil(validTo: string, now = new Date()): number {
+  const date = expiryDate(validTo);
+  return date ? daysBetween(sofiaDate(now), date) : Number.NaN;
 }

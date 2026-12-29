@@ -15,19 +15,18 @@
 <div
   data-consent-banner
   hidden
-  class="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-card p-4 sm:p-5"
+  class="fixed inset-x-0 bottom-0 z-50 border-t-2 border-ink bg-white p-4 sm:p-5"
   role="region"
   aria-label="Съгласие за бисквитки"
 >
   <div class="mx-auto flex max-w-5xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-    <p class="text-sm leading-relaxed text-ink-soft">
-      Ползваме бисквитки за анонимна статистика (Google Analytics), а статиите, цените и резултатите от проверки показват реклама.
-      Проверките работят без бисквитки — независимо от избора ви.
-      <a href="/poveritelnost" class="font-medium text-accent underline decoration-accent/30 underline-offset-2">Повече за данните</a>.
+    <p class="max-w-[42rem] text-base leading-snug">
+      Може ли бисквитки за статистика (Google Analytics) и за реклама? Проверките работят и без тях.
+      <a href="/poveritelnost" class="link">Повече за данните</a>
     </p>
     <div class="flex shrink-0 gap-2">
-      <button type="button" data-consent="denied" class="btn-secondary px-4 py-2 text-sm">Отказвам</button>
-      <button type="button" data-consent="granted" class="btn-primary px-4 py-2 text-sm">Приемам</button>
+      <button type="button" data-consent="denied" class="btn-secondary flex-1 sm:flex-none">Отказвам</button>
+      <button type="button" data-consent="granted" class="btn-primary flex-1 sm:flex-none">Приемам</button>
     </div>
   </div>
 </div>

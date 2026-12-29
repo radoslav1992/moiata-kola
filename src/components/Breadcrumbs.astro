@@ -25,18 +25,18 @@ const schema = {
 };
 ---
 
-<nav aria-label="Пътечка" class="mx-auto max-w-5xl px-4 pt-5 sm:px-6">
-  <ol class="flex flex-wrap items-center gap-1.5 text-xs text-ink-faint">
+<nav aria-label="Пътечка" class="wrap pt-4 pb-2">
+  <ol class="flex flex-wrap items-center gap-x-2 text-base text-ink-soft">
     {
       all.map((c, i) => (
-        <li class="flex items-center gap-1.5">
-          {i > 0 && <span aria-hidden="true">/</span>}
+        <li class="flex items-center gap-x-2">
+          {i > 0 && <span aria-hidden="true" class="text-line-strong">/</span>}
           {c.href && i < all.length - 1 ? (
-            <a href={c.href} class="hover:text-accent">
+            <a href={c.href} class="inline-block py-1 underline decoration-line-strong underline-offset-3 hover:text-sign">
               {c.label}
             </a>
           ) : (
-            <span class="text-ink-soft" aria-current="page">{c.label}</span>
+            <span aria-current="page">{c.label}</span>
           )}
         </li>
       ))

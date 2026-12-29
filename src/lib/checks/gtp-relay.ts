@@ -1,4 +1,5 @@
-import { isValidBgPlate } from "./types";
+import { expiryDate, hasPassed } from "../reminders/dates.ts";
+import { isValidBgPlate } from "./types.ts";
 
 /**
  * Relay към публичната ГТП справка на ИААА (rta.government.bg).
@@ -17,6 +18,15 @@ import { isValidBgPlate } from "./types";
  * Endpoints (потвърдени с реален browser trace, 11.06.2026):
  *   GET  checkinsp.php?captcha/inspection=1&rand=<n>   — картинка
  *   POST checkinsp.php  body: regNum=<номер>&captcha=<код>
+ *
+ * Отговорът е JSON (според InspectionCheckVM.js на официалната страница и
+ * реална заявка с грешен код, 29.12.2026):
+ *   намерен преглед  { rvIdentNum, nextInspectionDate, isValid, isPeriodic, ecoCategory }
+ *   няма данни       { error: "InspectionNotFoundException" }
+ *   грешен код       { validation: { regNumValid: true, captchaValid: false, … } }
+ *                    или { error: "CaptchaMismatchException" }
+ *   грешен номер     { error: "RegistrationNumberInvalidException" }
+ * rvIdentNum е номерът на рамата — не го връщаме на клиента и не го записваме.
  */
 
 const BASE = "https://rta.government.bg/services/check-inspection";
@@ -89,29 +99,70 @@ function sniffImageMime(b: Uint8Array): string {
 }
 
 export type GtpResult =
-  | { status: "ok"; valid: boolean; validTo?: string; raw: string }
-  | { status: "captcha_error"; raw: string }
-  | { status: "not_found"; raw: string }
-  | { status: "error"; message: string; raw?: string };
+  | {
+      status: "ok";
+      valid: boolean;
+      /** ГГГГ-ММ-ДД. Липсва, ако датата дойде в непознат формат. */
+      validTo?: string;
+      /** Първоначален преглед на нова кола (не периодичен) */
+      initial?: boolean;
+    }
+  | { status: "captcha_error" }
+  | { status: "not_found" }
+  | { status: "error"; message: string };
 
-/** "01.06.2027" / "2027-06-01" → ISO дата, ако се срещне в отговора */
-function findDate(text: string): string | undefined {
-  const dotted = text.match(/(\d{2})\.(\d{2})\.(\d{4})/);
-  if (dotted) return `${dotted[3]}-${dotted[2]}-${dotted[1]}T23:59:59`;
-  const iso = text.match(/(\d{4})-(\d{2})-(\d{2})/);
-  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}T23:59:59`;
-  return undefined;
+/**
+ * Датата от nextInspectionDate: "01.06.2027", "2027-06-01", "2027-06-01 00:00:00",
+ * сериализиран PHP DateTime ({ date: "2027-06-01 00:00:00.000000", … }) или epoch.
+ */
+export function parseInspectionDate(value: unknown): string | undefined {
+  if (value && typeof value === "object" && "date" in value) return parseInspectionDate((value as { date: unknown }).date);
+  if (typeof value === "number" && value > 0) {
+    return expiryDate(new Date(value < 1e11 ? value * 1000 : value).toISOString()) ?? undefined;
+  }
+  if (typeof value !== "string") return undefined;
+  const dotted = value.match(/(\d{1,2})[./](\d{1,2})[./](\d{4})/);
+  if (dotted) return expiryDate(`${dotted[3]}-${dotted[2]!.padStart(2, "0")}-${dotted[1]!.padStart(2, "0")}`) ?? undefined;
+  const iso = value.match(/\d{4}-\d{2}-\d{2}/);
+  return (iso && expiryDate(iso[0])) ?? undefined;
 }
 
-export async function submitCheck(
-  session: string,
-  plate: string,
-  captcha: string,
-): Promise<GtpResult> {
-  if (!isValidBgPlate(plate)) return { status: "error", message: "invalid_plate" };
-  if (!/^[A-Za-z0-9]{3,8}$/.test(captcha)) return { status: "error", message: "invalid_captcha" };
+/** Чете JSON отговора на ИААА. Непознатото е грешка, никога „няма преглед“. */
+export function parseInspection(raw: string, now = new Date()): GtpResult {
+  let data: Record<string, unknown>;
+  try {
+    data = JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    return { status: "error", message: "not_json" };
+  }
+  if (!data || typeof data !== "object") return { status: "error", message: "unexpected_shape" };
 
-  let raw = "";
+  const validation = data.validation as { captchaValid?: boolean; regNumValid?: boolean } | undefined;
+  if (data.error === "CaptchaMismatchException" || validation?.captchaValid === false) return { status: "captcha_error" };
+  if (data.error === "RegistrationNumberInvalidException" || validation?.regNumValid === false) {
+    return { status: "error", message: "invalid_plate" };
+  }
+  if (data.error === "InspectionNotFoundException") return { status: "not_found" };
+
+  if (data.rvIdentNum !== undefined && data.error === undefined) {
+    const validTo = parseInspectionDate(data.nextInspectionDate);
+    const flag = data.isValid;
+    const valid = flag === undefined || flag === null ? !!validTo && !hasPassed(validTo, now) : flag === true || flag === 1 || flag === "1" || flag === "true";
+    return { status: "ok", valid, validTo, ...(data.isPeriodic === false ? { initial: true } : {}) };
+  }
+  // Само имената на полетата: стойностите могат да съдържат номер на рама
+  console.error(`[gtp] непознат отговор на ИААА: ${Object.keys(data).join(",")} ${typeof data.error === "string" ? data.error : ""}`);
+  return { status: "error", message: "unexpected_shape" };
+}
+
+/** Кодът на ИААА е точно 4 букви/цифри (InspectionCheckVM.js). */
+export const CAPTCHA_LENGTH = 4;
+
+export async function submitCheck(session: string, plate: string, captcha: string): Promise<GtpResult> {
+  if (!isValidBgPlate(plate)) return { status: "error", message: "invalid_plate" };
+  if (!/^[A-Za-z0-9,-]{8,128}$/.test(session)) return { status: "error", message: "invalid_session" };
+  if (!/^[A-Za-z0-9]{4}$/.test(captcha)) return { status: "captcha_error" };
+
   try {
     const res = await fetch(SUBMIT_URL, {
       method: "POST",
@@ -125,25 +176,12 @@ export async function submitCheck(
       body: `regNum=${encodeURIComponent(plate)}&captcha=${encodeURIComponent(captcha)}`,
       signal: AbortSignal.timeout(8000),
     });
-    raw = (await res.text()).trim();
+    const raw = (await res.text()).trim();
     if (!res.ok) throw new Error(`submit HTTP ${res.status}`);
+    return parseInspection(raw);
   } catch (err) {
-    return {
-      status: "error",
-      message: err instanceof Error ? `${err.name}: ${err.message}` : String(err),
-      raw,
-    };
+    const message = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+    console.error(`[gtp] ИААА недостъпна: ${message}`);
+    return { status: "error", message: "unavailable" };
   }
-
-  // Евристики до финализиране на парсера с реален отговор (echo-ва се raw):
-  const low = raw.toLowerCase();
-  if (/captcha|код|грешн|невал/.test(low) && !/преглед|валид(?!н)/.test(low)) {
-    return { status: "captcha_error", raw };
-  }
-  const validTo = findDate(raw);
-  if (validTo) return { status: "ok", valid: new Date(validTo) >= new Date(), validTo, raw };
-  if (/няма|не е намер|no .*found/.test(low)) return { status: "not_found", raw };
-
-  // Неразпознат отговор → връщаме raw за финализиране на парсера
-  return { status: "ok", valid: false, raw };
 }

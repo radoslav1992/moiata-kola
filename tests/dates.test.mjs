@@ -4,20 +4,33 @@ import assert from "node:assert/strict";
 import {
   addDays,
   daysBetween,
-  describePlan,
   dueStep,
   endSentence,
   expiryDate,
   formatBgDate,
   formatDaysLeft,
+  hasPassed,
   reminderPlan,
   sofiaDate,
+  sofiaTime,
 } from "../src/lib/reminders/dates.ts";
 
 test("sofiaDate: календарният ден е по българско време, не по UTC", () => {
   assert.equal(sofiaDate(new Date("2026-11-26T10:00:00Z")), "2026-11-26");
   assert.equal(sofiaDate(new Date("2026-11-26T22:30:00Z")), "2026-11-27"); // 00:30 в София (UTC+2)
   assert.equal(sofiaDate(new Date("2026-07-01T21:30:00Z")), "2026-07-02"); // лятно време (UTC+3)
+});
+
+test("hasPassed: регистрите пращат българско време без зона", () => {
+  // 21:30 UTC на 31 декември = 23:30 в София: винетката още важи, макар че Worker-ът е в UTC
+  assert.equal(sofiaTime(new Date("2026-12-31T21:30:00Z")), "23:30:00");
+  assert.equal(hasPassed("2026-12-31T23:59:59", new Date("2026-12-31T21:30:00Z")), false);
+  assert.equal(hasPassed("2026-12-31T23:59:59", new Date("2026-12-31T22:00:01Z")), true);
+  // еднодневна винетка до 14:30 свършва в 14:30, не в полунощ
+  assert.equal(hasPassed("2026-12-31T14:30:00", new Date("2026-12-31T12:29:00Z")), false);
+  assert.equal(hasPassed("2026-12-31T14:30:00", new Date("2026-12-31T12:31:00Z")), true);
+  assert.equal(hasPassed("2026-12-31", new Date("2026-12-31T21:00:00Z")), false, "само дата важи до края на деня");
+  assert.equal(hasPassed("2026-12-31T12:00:00Z", new Date("2026-12-31T12:00:01Z")), true);
 });
 
 test("expiryDate: приема форматите на регистрите и отхвърля всичко друго", () => {
@@ -55,14 +68,11 @@ test("reminderPlan: кои писма има смисъл да се пратят
   assert.deepEqual(plan(0), []);
   assert.deepEqual(plan(-3), []);
   assert.deepEqual(plan(5 * 365), [], "нереално далечна дата");
-  assert.equal(describePlan(plan(30), "2026-12-26"), "Ще ви пишем 14 дни и 3 дни преди 26 декември 2026 г.");
-  assert.equal(describePlan(plan(7), "2026-12-03"), "Ще ви пишем 3 дни преди 3 декември 2026 г.");
-  assert.equal(describePlan(plan(2), "2026-11-28"), "Ще ви пишем в деня преди 28 ноември 2026 г.");
 });
 
 /** Симулира cron-а ден по ден с фалшив часовник и връща { ден преди срока: стъпка }. */
 function simulate(checkedOn, validTo, { skipDays = [] } = {}) {
-  const row = { valid_to: validTo, checked_on: checkedOn, sent_14_at: null, sent_3_at: null, sent_1_at: null };
+  const row = { valid_to: validTo, known_since: checkedOn, sent_14_at: null, sent_3_at: null, sent_1_at: null };
   const sent = {};
   for (let day = addDays(checkedOn, 1); day <= addDays(validTo, 3); day = addDays(day, 1)) {
     if (skipDays.includes(daysBetween(day, validTo))) continue; // cron-ът не е тръгнал този ден
@@ -96,6 +106,6 @@ test("cron: пропуснат ден се наваксва на следващ�
   // cron-ът не е работил от 14-ия до 4-тия ден: остава само последното напомняне
   assert.deepEqual(simulate("2026-11-01", "2026-12-20", { skipDays: [14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4] }), { 3: "3" });
   assert.deepEqual(simulate("2026-11-26", "2026-11-28", { skipDays: [1] }), { 0: "1" });
-  const expired = { valid_to: "2026-11-20", checked_on: "2026-10-01", sent_14_at: null, sent_3_at: null, sent_1_at: null };
+  const expired = { valid_to: "2026-11-20", known_since: "2026-10-01", sent_14_at: null, sent_3_at: null, sent_1_at: null };
   assert.equal(dueStep(expired, "2026-11-21"), null);
 });

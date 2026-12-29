@@ -71,8 +71,8 @@ export default defineConfig({
   build: { format: "file" },
   integrations: [
     sitemap({
-      // /napomnyane/* са страници от връзките в писмата (noindex, с токен в адреса)
-      filter: (page) => !page.includes("/api/") && !page.includes("/napomnyane/"),
+      // Гаражът, входът и отписването са лични страници (noindex)
+      filter: (page) => !/\/(api\/|garazh|vhod|napomnyane\/)/.test(page),
     }),
     homeSitemapSlash(),
   ],

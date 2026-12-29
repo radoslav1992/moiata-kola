@@ -5,7 +5,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { KEEP_AFTER_EXPIRY_DAYS, LEAD_TTL_DAYS, UNCONFIRMED_TTL_HOURS } from "../src/lib/reminders/store.ts";
+import { HINT_COOKIE, SESSION_COOKIE } from "../src/lib/reminders/cookies.ts";
+import { SESSION_DAYS } from "../src/lib/reminders/accounts.ts";
+import { IDLE_ACCOUNT_YEARS, LEAD_TTL_DAYS, LOGIN_TTL_MINUTES } from "../src/lib/reminders/store.ts";
 
 const client = fileURLToPath(new URL("../dist/client/", import.meta.url));
 const skip = !existsSync(`${client}poveritelnost.html`) && "няма build — пуснете npm run build";
@@ -20,20 +22,22 @@ test("поверителност: какво се пази при напомня
   assert.ok(html.includes('id="napomnyaniya"') && html.includes('id="za-firmi"'), "котвите от формите");
   const page = text("poveritelnost.html");
   assert.match(page, /по подразбиране не пазим нищо за вас/);
-  for (const stored of ["имейл адреса ви", "регистрационния номер", "вида на срока", "датата на изтичане"]) {
+  for (const stored of ["имейл адреса ви", "регистрационния номер", "датите на винетката", "вида на винетката или застрахователя", "кои напомняния вече са изпратени"]) {
     assert.ok(page.includes(stored), stored);
   }
   // сроковете в текста са същите като в кода
-  assert.equal(KEEP_AFTER_EXPIRY_DAYS, 30);
-  assert.match(page, /До 30 дни след датата на изтичане или докато спрете напомнянето/);
-  assert.equal(UNCONFIRMED_TTL_HOURS, 48);
-  assert.match(page, /непотвърдената заявка се изтрива след 48 часа/);
+  assert.ok(page.includes(`важат ${LOGIN_TTL_MINUTES} минути`));
+  assert.ok(page.includes(`до ${SESSION_DAYS} дни от последното посещение`));
+  assert.ok(page.includes(`не е отварян ${IDLE_ACCOUNT_YEARS} години`));
   assert.equal(LEAD_TTL_DAYS, 730);
   assert.match(page, /най-късно след 24 месеца/);
   assert.match(page, /Cloudflare/);
-  assert.match(page, /„Спри това напомняне“/);
-  assert.match(page, /„Изтрий всичко за този имейл“/);
-  assert.match(page, /Не правим и нови справки за номера ви/);
+  assert.match(page, /„Спри напомнянията“/);
+  assert.match(page, /„Изтрий профила“/);
+  // имената на бисквитките и споменатите бутони са истинските
+  assert.ok(page.includes(SESSION_COOKIE) && page.includes(HINT_COOKIE));
+  const garage = readFileSync(new URL("../src/pages/garazh.astro", import.meta.url), "utf8");
+  assert.ok(garage.includes("Изтрий профила"));
 });
 
 test("старите обещания „нищо не се пази“ са заменени навсякъде с вярното и в двете състояния", { skip }, () => {
@@ -53,4 +57,8 @@ test("every POST endpoint checks the request origin itself (Astro's built-in che
   assert.match(read("src/pages/api/gtp/check.ts"), /if \(!sameOrigin\(request\)\) return json\(\{ error: "forbidden" \}, 403\)/);
   assert.match(read("src/lib/reminders/api.ts"), /if \(!sameOrigin\(request\)\) return fail\(403, "forbidden"\)/);
   assert.match(read("src/lib/reminders/leads.ts"), /if \(!sameOrigin\(request\)\)/);
+  assert.match(read("src/lib/reminders/garage-page.ts"), /if \(!sameOrigin\(request\)\) return new Response\([^)]*403/);
+  assert.match(read("src/pages/vhod.astro"), /if \(!sameOrigin\(Astro\.request\)\) return new Response\([^)]*403/);
+  // Само спирането на писмата минава без Origin: пощите го пращат така (RFC 8058)
+  assert.match(read("src/pages/napomnyane/otpisvane.astro"), /if \(action !== "off" && !sameOrigin\(Astro\.request\)\) return new Response\([^)]*403/);
 });

@@ -29,6 +29,10 @@ const faqItems = [
     a: `Годишната винетка струва ${fmtEur(godishna.priceEur)} (${fmtBgn(godishna.priceBgn)}) и важи 12 месеца от избраната от вас начална дата — не от 1 януари.`,
   },
   {
+    q: "Ще поскъпнат ли винетките през 2027 г.?",
+    a: `Към ${PRICES_UPDATED_HUMAN} нова тарифа за 2027 г. не е обявена и важат цените от ${PRICES_EFFECTIVE_HUMAN} Винетка, купена сега, важи до края на срока си на платената цена.`,
+  },
+  {
     q: "Поскъпнаха ли винетките през 2026 г.?",
     a: `Да — от ${PRICES_EFFECTIVE_HUMAN} цените за леки автомобили са с около 30% по-високи: годишната стана ${fmtEur(godishna.priceEur)} (беше 49,60 €), месечната — ${fmtEur(mesechna.priceEur)} (беше 15,34 €), седмичната — ${fmtEur(sedmichna.priceEur)} (беше 7,67 €), уикенд — ${fmtEur(uikend.priceEur)} (беше 5,11 €), а еднодневната — ${fmtEur(dnevna.priceEur)} (беше 4,09 €).`,
   },
@@ -50,23 +54,23 @@ const faqItems = [
 <Base {title} {description}>
   <Breadcrumbs crumbs={[{ href: "/vinetka/ceni", label: "Цени на винетки" }]} />
 
-  <section class="mx-auto max-w-3xl px-4 pt-6 text-center sm:px-6">
-    <h1 class="text-3xl sm:text-4xl">Цени на винетките за {PRICES_YEAR} г.</h1>
-    <p class="mx-auto mt-3 max-w-2xl text-ink-soft sm:text-lg">
-      Официалните цени за леки автомобили до 3,5 т — в евро и лева, по тарифата в сила от
-      {PRICES_EFFECTIVE_HUMAN}. Последна проверка: {PRICES_UPDATED_HUMAN}
+  <section class="wrap pt-6">
+    <h1>Цени на винетките за {PRICES_YEAR} г.</h1>
+    <p class="column mt-3 text-lg">
+      Официалните цени за леки автомобили до 3,5 т в евро и лева. Тарифата е в сила от {PRICES_EFFECTIVE_HUMAN} и нова за
+      2027 г. не е обявена.
     </p>
   </section>
 
-  <section class="mx-auto max-w-3xl px-4 pt-8 sm:px-6">
+  <section class="wrap pt-8">
     <PriceTable />
   </section>
 
-  <section class="mx-auto max-w-3xl px-4 pt-10 sm:px-6">
+  <section class="wrap pt-10">
     <VignetteCalculator />
   </section>
 
-  <section class="mx-auto max-w-3xl px-4 py-12 sm:px-6">
+  <section class="wrap py-12">
     <div class="prose-app">
       <h2>Кой вид винетка да изберете</h2>
       <p>
@@ -88,17 +92,13 @@ const faqItems = [
     </div>
   </section>
 
-  <section class="mx-auto max-w-5xl px-4 pb-6 sm:px-6">
+  <section class="wrap pb-6">
     <Faq items={faqItems} />
   </section>
 
-  <section class="mx-auto max-w-3xl px-4 py-8 sm:px-6">
-    <div class="card flex flex-col items-start gap-4 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
-      <div>
-        <h2 class="text-xl">Избрахте вид?</h2>
-        <p class="mt-1 text-sm text-ink-soft">Купете електронната винетка онлайн — важи от минутата, която изберете.</p>
-      </div>
-      <a href="/vinetka/kupi" class="btn-primary shrink-0">Купи винетка онлайн</a>
-    </div>
+  <section class="wrap py-8">
+    <h2>Избрахте вид?</h2>
+    <p class="column mt-2">Купете електронната винетка онлайн — важи от минутата, която изберете.</p>
+    <a href="/vinetka/kupi" class="btn-primary mt-4">Купи винетка онлайн</a>
   </section>
 </Base>

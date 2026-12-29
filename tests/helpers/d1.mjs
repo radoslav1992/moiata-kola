@@ -9,9 +9,10 @@ import { join } from "node:path";
 
 const migrationsDir = fileURLToPath(new URL("../../migrations/", import.meta.url));
 
-export function migrationStatements() {
+/** @param upTo само миграциите до този номер, напр. "0001" — състоянието преди 0002 */
+export function migrationStatements(upTo = "9999") {
   return readdirSync(migrationsDir)
-    .filter((f) => f.endsWith(".sql"))
+    .filter((f) => f.endsWith(".sql") && f.slice(0, 4) <= upTo)
     .sort()
     .flatMap((f) =>
       readFileSync(join(migrationsDir, f), "utf8")
@@ -22,21 +23,21 @@ export function migrationStatements() {
     );
 }
 
-export async function freshD1() {
+export async function freshD1(upTo) {
   const mf = new Miniflare({
     modules: true,
     script: "export default { fetch() { return new Response('ok'); } }",
     d1Databases: { DB: "test" },
   });
   const db = await mf.getD1Database("DB");
-  await db.batch(migrationStatements().map((s) => db.prepare(s)));
+  await db.batch(migrationStatements(upTo).map((s) => db.prepare(s)));
   return { db, dispose: () => mf.dispose() };
 }
 
-/** Изпразва таблиците между тестовете (app_secrets остава — ключът е кеширан в процеса). */
+/** Изпразва таблиците между тестовете (app_secrets остава — ключът е кеширан в процеса; колите, сроковете и сесиите си отиват с users). */
 export async function emptyTables(db) {
   await db.batch(
-    ["reminder_tokens", "reminders", "business_leads", "attempts"].map((t) => db.prepare(`DELETE FROM ${t}`)),
+    ["users", "login_codes", "business_leads", "attempts"].map((t) => db.prepare(`DELETE FROM ${t}`)),
   );
 }
 

@@ -2,8 +2,7 @@ export const SITE = {
   name: "По номер",
   domain: "ponomer.com",
   url: "https://ponomer.com",
-  tagline:
-    "Провери колата си за 10 секунди — винетка, глоби, ГТП и Гражданска отговорност на едно място.",
+  tagline: "Провери колата си по номер: винетка, Гражданска отговорност и ГТП на едно място.",
   description:
     "Безплатна проверка на винетка, Гражданска отговорност и ГТП по регистрационен номер. Актуални цени на винетки в евро и лева. Неофициален инструмент с данни от официалните системи.",
   locale: "bg_BG",
@@ -51,6 +50,9 @@ export const NAV_LINKS = [
   { href: "/statistika", label: "Статистика" },
   { href: "/statii", label: "Статии" },
 ] as const;
+
+/** Гаражът: колите и сроковете на влезлия потребител (иначе води към /napomnyane). */
+export const GARAGE_LINK = { href: "/garazh", label: "Гараж" } as const;
 
 /**
  * Публичният път на страницата от Astro.url.pathname. С build.format "file"

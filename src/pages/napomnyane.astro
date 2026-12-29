@@ -1,0 +1,117 @@
+---
+import Base from "@/layouts/Base.astro";
+import Breadcrumbs from "@/components/Breadcrumbs.astro";
+import Faq from "@/components/Faq.astro";
+import { MAX_CARS } from "@/lib/reminders/garage";
+
+// ≤ 60 знака
+const title = "Напомняне за винетка, ГТП и Гражданска | По номер";
+// 120–155 знака
+const description =
+  "Имейл 14 и 3 дни преди да изтекат винетката, Гражданската отговорност или техническият преглед. Безплатно, без парола и за до 10 коли.";
+
+const faqItems = [
+  {
+    q: "Кога точно идва напомнянето?",
+    a: "Първото писмо идва 14 дни преди срока, а второто 3 дни преди него. Ако добавите колата по-късно, получавате само това, за което още има време. За уикенд и седмичните винетки пращаме едно писмо в деня преди края.",
+  },
+  {
+    q: "Ами ако вече съм подновил?",
+    a: "Преди всяко писмо питаме отново БГ ТОЛ и Гаранционния фонд. Ако новата винетка или полица вече се вижда, записваме новата дата и писмо няма.",
+  },
+  {
+    q: "Защо за ГТП трябва код от картинка?",
+    a: "ИААА иска код за всяка справка и ние не го заобикаляме. Преписвате го веднъж и датата остава в гаража. Другият начин е да я впишете от знака на предното стъкло. След нов преглед обновете датата по същия начин.",
+  },
+  {
+    q: "Как се влиза без парола?",
+    a: "Въвеждате имейла и получавате шестцифрен код. Кодът важи 20 минути, а входът остава активен на устройството, докато не излезете.",
+  },
+  {
+    q: "Какво пазите и как се изтрива?",
+    a: "Пазим имейла, номерата на колите и датите. Всяко писмо има връзка за спиране, а профилът се изтрива изцяло с един бутон. Подробностите са в <a href='/poveritelnost#napomnyaniya'>страницата за поверителност</a>.",
+  },
+];
+---
+
+<Base {title} {description}>
+  <section class="sign on-sign">
+    <div class="mx-auto w-full max-w-5xl px-2.5 pt-1 pb-2.5 sm:px-8 sm:pb-8">
+      <div class="sign-frame grid gap-8 lg:grid-cols-[1.1fr_1fr] lg:items-start">
+        <div>
+          <h1>Напомняне за винетка, гражданска и ГТП</h1>
+          <p class="mt-4 text-lg leading-snug sm:text-xl">
+            Впишете колата веднъж. Пишем ви на имейла 14 и 3 дни преди всеки срок, а ако междувременно сте подновили, не ви
+            занимаваме.
+          </p>
+        </div>
+        <div class="subplate group" data-signin-page>
+          <noscript>Входът иска JavaScript, за да пази формата от автоматични заявки.</noscript>
+        </div>
+      </div>
+    </div>
+  </section>
+  <Breadcrumbs crumbs={[{ href: "/napomnyane", label: "Напомняне по имейл" }]} />
+
+  <section class="wrap pt-8">
+    <div class="prose-app">
+      <h2>Как работи</h2>
+      <ol>
+        <li>Въвеждате номера на колата и имейла си и потвърждавате с кода, който ви пращаме;</li>
+        <li>Винетката и Гражданската отговорност намираме сами в регистрите на БГ ТОЛ и Гаранционния фонд;</li>
+        <li>Датата на техническия преглед вземате от ИААА с код от картинка или я вписвате на ръка.</li>
+      </ol>
+      <p>
+        В гаража се събират до {MAX_CARS} коли, например вашата, на половинката и на родителите. Писмото казва коя кола е, какво
+        изтича и на коя дата.
+      </p>
+
+      <h2>Какво става, ако пропуснете срок</h2>
+      <ul>
+        <li><strong>Винетка:</strong> компенсаторна такса или глоба при първата камера. <a href="/statii/globa-za-lipsvashta-vinetka">Колко струва</a>;</li>
+        <li><strong>Гражданска отговорност:</strong> глоба, а при катастрофа плащате щетите сами. <a href="/statii/iztekla-grazhdanska-otgovornost">Какво следва</a>;</li>
+        <li><strong>ГТП:</strong> глоба и спиране на колата от движение до нов преглед. <a href="/gtp/proverka">Проверка на прегледа</a>.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="wrap pt-12">
+    <Faq items={faqItems} />
+  </section>
+</Base>
+
+<script>
+  import { mountSignin } from "@/lib/reminders/signin-client";
+  import { HINT_COOKIE } from "@/lib/reminders/cookies";
+  import { isValidBgPlate, normalizePlate, prettyPlate } from "@/lib/checks/types";
+
+  const box = document.querySelector<HTMLElement>("[data-signin-page]")!;
+  const heading = (text: string) => `<h2>${text}</h2>`;
+
+  if (document.cookie.split("; ").some((c) => c.startsWith(`${HINT_COOKIE}=`))) {
+    box.innerHTML = `${heading("Вече сте влезли")}<p class="mt-2">Колите и сроковете ви са в гаража.</p><a href="/garazh" class="btn-primary mt-4">Отвори гаража</a>`;
+  } else {
+    const deleted = new URLSearchParams(location.search).has("iztrit")
+      ? `<p class="mb-4 font-semibold text-sign-deep" role="status">Профилът и всичко в него е изтрито.</p>`
+      : "";
+    box.innerHTML = `${deleted}${heading("Започнете с колата си")}
+      <div class="group-has-data-[step=code]:hidden"><label class="mt-4 block"><span class="font-bold">Регистрационен номер</span>
+        <input data-signin-plate class="field mt-1.5 font-road text-2xl font-bold uppercase" type="text" maxlength="12" placeholder="CB 1234 AB" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+      </label>
+      <p class="mt-1 text-base text-ink-soft">Ако вече имате гараж, стига и само имейлът.</p></div>
+      <div class="mt-4" data-signin></div>`;
+    const plate = box.querySelector<HTMLInputElement>("[data-signin-plate]")!;
+    const remembered = normalizePlate(localStorage.getItem("last-plate") ?? "");
+    if (isValidBgPlate(remembered)) plate.value = prettyPlate(remembered);
+
+    mountSignin(box.querySelector<HTMLElement>("[data-signin]")!, {
+      extra: () => ({ plate: normalizePlate(plate.value) }),
+      check: () => (plate.value.trim() && !isValidBgPlate(normalizePlate(plate.value)) ? "Номерът не прилича на български. Въведете го като CB 1234 AB." : null),
+    });
+
+    // Докато профилите не са включени на сървъра, не караме човека да попълва напразно
+    void fetch("/api/account/challenge").then((res) => {
+      if (res.status === 404) box.innerHTML = `${heading("Включваме ги скоро")}<p class="mt-2">Напомнянията още не са пуснати. Дотогава можете да <a class="link" href="/">проверите колата си по номер</a>.</p>`;
+    });
+  }
+</script>

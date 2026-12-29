@@ -7,7 +7,7 @@ import { cacheGet, cachePut, type KVLike } from "@/lib/checks/cache";
 import { isRateLimited, clientIp } from "@/lib/checks/rate-limit";
 import { logCheck, outcomeOf } from "@/lib/checks/stats";
 import { runtimeEnv } from "@/lib/runtime-env";
-import { remindersEnabled, REMINDERS_HEADER } from "@/lib/reminders/types";
+import { accountsReady, REMINDERS_HEADER } from "@/lib/reminders/types";
 
 export const prerender = false;
 
@@ -22,18 +22,18 @@ const json = (body: unknown, status = 200, extra: Record<string, string> = {}) =
     status,
     headers: {
       "content-type": "application/json; charset=utf-8",
-      "cache-control": "public, max-age=60",
+      "cache-control": "private, max-age=60",
       ...extra,
     },
   });
 
 /**
- * Когато напомнянията по имейл са настроени (D1 + EMAIL binding), отговорът носи
- * заглавие x-reminders: on и клиентът показва офертата под валиден резултат.
- * Без binding-и заглавието липсва и отговорът е същият като преди.
+ * Когато профилите са включени (accountsReady), отговорът носи заглавие
+ * x-reminders: on и клиентът предлага напомняне под резултатите.
+ * Иначе заглавието липсва и сайтът е само с проверките.
  */
 async function reminderHeaders(): Promise<Record<string, string>> {
-  return remindersEnabled(await runtimeEnv()) ? { [REMINDERS_HEADER]: "on" } : {};
+  return (await accountsReady(await runtimeEnv())) ? { [REMINDERS_HEADER]: "on" } : {};
 }
 
 /**

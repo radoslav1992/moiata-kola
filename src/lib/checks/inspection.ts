@@ -1,5 +1,5 @@
-import { OFFICIAL_SOURCES } from "@/lib/site";
-import type { CheckResult } from "./types";
+import { OFFICIAL_SOURCES } from "../site.ts";
+import type { CheckResult } from "./types.ts";
 
 /**
  * ГТП (годишен технически преглед) — публичната справка на ИААА.

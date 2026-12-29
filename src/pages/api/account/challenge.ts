@@ -4,5 +4,5 @@ import { runtimeEnv } from "@/lib/runtime-env";
 
 export const prerender = false;
 
-/** ALTCHA challenge за формата за напомняне. 404, докато функцията не е настроена. */
+/** ALTCHA challenge за формата за вход. 404, докато профилите не са включени. */
 export const GET: APIRoute = async ({ request }) => handleChallenge(request, await runtimeEnv());

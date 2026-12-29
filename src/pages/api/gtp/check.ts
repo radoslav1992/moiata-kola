@@ -6,7 +6,9 @@ import { daysUntil } from "@/lib/checks/types";
 import { logCheck, type CheckOutcome } from "@/lib/checks/stats";
 import { runtimeEnv } from "@/lib/runtime-env";
 import { sameOrigin } from "@/lib/reminders/api";
-import { remindersEnabled, REMINDERS_HEADER } from "@/lib/reminders/types";
+import { currentUser } from "@/lib/reminders/accounts";
+import { saveInspection } from "@/lib/reminders/garage";
+import { accountsReady, REMINDERS_HEADER } from "@/lib/reminders/types";
 
 export const prerender = false;
 
@@ -40,9 +42,18 @@ export const POST: APIRoute = async ({ request }) => {
   const result = await submitCheck(session, plate, captcha);
   const outcome = gtpOutcome(result);
   if (outcome) void logCheck("inspection", outcome);
-  // x-reminders: on → клиентът показва офертата за напомняне под валиден резултат
-  const remind = result.status === "ok" && result.valid && remindersEnabled(await runtimeEnv());
-  return json(result, 200, remind ? { [REMINDERS_HEADER]: "on" } : {});
+
+  // x-reminders: on → клиентът предлага напомняне под резултата
+  const env = await runtimeEnv();
+  if (!(await accountsReady(env))) return json(result);
+  // Влязъл потребител с тази кола в гаража: датата влиза там сама
+  let saved = false;
+  if (result.status === "ok" && result.validTo) {
+    const now = new Date();
+    const session = await currentUser(request, env!.DB!, now);
+    if (session) saved = await saveInspection(env!.DB!, session.user.id, plate, result.validTo, now);
+  }
+  return json({ ...result, ...(saved ? { saved } : {}) }, 200, { [REMINDERS_HEADER]: "on" });
 };
 
 /** captcha_error е грешно преписан код, не завършена проверка — не се брои. */

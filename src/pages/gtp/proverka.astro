@@ -1,9 +1,8 @@
 ---
 import Base from "@/layouts/Base.astro";
 import Breadcrumbs from "@/components/Breadcrumbs.astro";
-import PlateCheck from "@/components/PlateCheck.astro";
+import CheckHero from "@/components/CheckHero.astro";
 import Faq from "@/components/Faq.astro";
-import AdSlot from "@/components/AdSlot.astro";
 import { SITE, OFFICIAL_SOURCES } from "@/lib/site";
 import { GTP_PRICE_RANGE_EUR, GTP_PRICE_YEAR } from "@/data/gtp-prices";
 
@@ -16,11 +15,11 @@ const description =
 const faqItems = [
   {
     q: "Как да проверя докога е валиден ГТП на колата?",
-    a: "Въведете регистрационния номер по-горе, препишете кода за сигурност от картинката — и резултатът се показва направо тук. Данните идват от системата на ИА „Автомобилна администрация“ (ИААА); кодът е нейно изискване и се решава от вас.",
+    a: "Въведете регистрационния номер по-горе, препишете кода от картинката и резултатът се показва направо тук. Данните идват от системата на ИА „Автомобилна администрация“ (ИААА); кодът е нейно изискване и се решава от вас.",
   },
   {
     q: "Колко често се минава годишен технически преглед?",
-    a: "Леките автомобили минават първи преглед 3 години след първата регистрация, втори — след още 2 години, а след това всяка година.",
+    a: "Новите леки автомобили минават преглед преди края на третата и на петата година от първата регистрация, а след това всяка година. Такситата и автобусите са на 6 месеца, а мотоциклетите на 2 години.",
   },
   {
     q: "Каква е глобата за изтекъл ГТП?",
@@ -58,26 +57,15 @@ const appSchema = {
 ---
 
 <Base {title} {description} schema={[appSchema]}>
+  <CheckHero title="Проверка на ГТП по номер" checks={["inspection"]} buttonLabel="Провери прегледа" ad="rectangle">
+    Справка за технически преглед на МПС: валиден ли е годишният ГТП и до коя дата, направо от регистъра на ИААА.
+    <Fragment slot="note">
+      <p class="mt-4">ИААА иска код от картинка за всяка справка. Преписвате го вие, а ние го пренасяме до системата им.</p>
+    </Fragment>
+  </CheckHero>
   <Breadcrumbs crumbs={[{ href: "/gtp/proverka", label: "ГТП проверка" }]} />
 
-  <section class="mx-auto max-w-5xl px-4 pt-6 sm:px-6">
-    <div class="mx-auto max-w-2xl text-center">
-      <h1 class="text-3xl sm:text-4xl">Проверка на ГТП по номер</h1>
-      <p class="mt-3 text-ink-soft sm:text-lg">
-        Справка за технически преглед на МПС: валиден ли е годишният ГТП и до коя дата — от регистъра на ИААА за секунди.
-      </p>
-    </div>
-    <div class="mx-auto mt-7 max-w-2xl">
-      <PlateCheck checks={["inspection"]} buttonLabel="Провери ГТП" />
-      <p class="mt-3 text-center text-xs text-ink-faint">
-        Системата на ИААА изисква код за сигурност — затова виждате картинка с код.
-        Кодът се решава от вас; ние само пренасяме заявката до официалната система.
-      </p>
-      <AdSlot format="rectangle" afterCheck class="mt-8" />
-    </div>
-  </section>
-
-  <section class="mx-auto max-w-3xl px-4 py-12 sm:px-6">
+  <section class="wrap py-12">
     <div class="prose-app">
       <h2>Как се прави проверката на ГТП</h2>
       <ol>
@@ -103,15 +91,28 @@ const appSchema = {
       </p>
 
       <h2>Валидност на годишния технически преглед</h2>
-      <p>За леките автомобили срокът зависи от възрастта на колата:</p>
-      <ul>
-        <li><strong>Нов автомобил:</strong> първи преглед 3 години след първата регистрация;</li>
-        <li><strong>След първия:</strong> втори преглед след още 2 години;</li>
-        <li><strong>След това:</strong> всяка година, до същата дата.</li>
-      </ul>
       <p>
-        Прегледът важи до датата, записана в регистъра и на знака в долния десен ъгъл на предното стъкло.
-        Минете ли го по-рано, новият срок тече от деня на новия преглед — не от старата крайна дата.
+        Колко важи прегледът зависи от вида и възрастта на превозното средство. Сроковете са в чл. 29 от
+        <a href="https://www.rta.government.bg/bg/674" rel="nofollow noopener">Наредба № Н-32</a>:
+      </p>
+      <table>
+        <thead>
+          <tr><th scope="col">Превозно средство</th><th scope="col">Технически преглед</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Лек автомобил или бус до 3,5 т, нов</td><td>Преди края на третата и на петата година от първата регистрация</td></tr>
+          <tr><td>Лек автомобил или бус до 3,5 т, над 5 години</td><td>Всяка година</td></tr>
+          <tr><td>Такси и автобус</td><td>На всеки 6 месеца</td></tr>
+          <tr><td>Камион и ремарке над 750 кг, до 10 години</td><td>Всяка година</td></tr>
+          <tr><td>Камион и ремарке над 750 кг, над 10 години</td><td>На всеки 6 месеца</td></tr>
+          <tr><td>Мотоциклет, мотопед, АТВ и леко ремарке</td><td>На всеки 2 години</td></tr>
+          <tr><td>Кемпер</td><td>Всяка година</td></tr>
+        </tbody>
+      </table>
+      <p>
+        Точната дата е в регистъра и на знака на предното стъкло. При ежегодните прегледи новият срок тече от деня на новия
+        преглед, затова не бързайте с месеци. Най-сигурно е да <a href="/napomnyane">включите напомняне по имейл</a> и да
+        запишете час в последните две седмици.
       </p>
 
       <h2>ГТП е изтекъл — какво да направите</h2>
@@ -131,17 +132,13 @@ const appSchema = {
     </div>
   </section>
 
-  <section class="mx-auto max-w-5xl px-4 pb-4 sm:px-6">
+  <section class="wrap pb-4">
     <Faq items={faqItems} />
   </section>
 
-  <section class="mx-auto max-w-3xl px-4 py-10 sm:px-6">
-    <div class="card flex flex-col items-start gap-4 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
-      <div>
-        <h2 class="text-xl">ГТП изтича скоро?</h2>
-        <p class="mt-1 text-sm text-ink-soft">Вижте колко струва прегледът и какви документи са нужни.</p>
-      </div>
-      <a href="/gtp/cena" class="btn-primary shrink-0">ГТП цени и документи</a>
-    </div>
+  <section class="wrap py-10">
+    <h2>ГТП изтича скоро?</h2>
+    <p class="column mt-2">Вижте колко струва прегледът и какви документи са нужни.</p>
+    <a href="/gtp/cena" class="btn-primary mt-4">ГТП цени и документи</a>
   </section>
 </Base>

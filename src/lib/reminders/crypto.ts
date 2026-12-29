@@ -36,11 +36,33 @@ export function isTokenShaped(token: unknown): token is string {
   return typeof token === "string" && /^[A-Za-z0-9_-]{20,128}$/.test(token);
 }
 
-function timingSafeEqual(a: string, b: string): boolean {
+export function timingSafeEqual(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
   let diff = 0;
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
+}
+
+/** Шестцифрен код за вход, равномерно разпределен (без остатъка от делението). */
+export function newCode(): string {
+  const limit = Math.floor(2 ** 32 / 1_000_000) * 1_000_000;
+  for (;;) {
+    const n = crypto.getRandomValues(new Uint32Array(1))[0]!;
+    if (n < limit) return String(n % 1_000_000).padStart(6, "0");
+  }
+}
+
+/* Подписан номер на профил — връзката за отписване в писмата работи без вход */
+
+export async function signUser(secret: string, userId: number): Promise<string> {
+  return `${userId}.${(await hmacHex(secret, `unsubscribe:${userId}`)).slice(0, 32)}`;
+}
+
+export async function readSignedUser(secret: string, value: unknown): Promise<number | null> {
+  const m = typeof value === "string" ? /^(\d{1,15})\.([0-9a-f]{32})$/.exec(value) : null;
+  if (!m) return null;
+  const id = Number(m[1]);
+  return timingSafeEqual(await signUser(secret, id), m[0]) ? id : null;
 }
 
 /* Сървърен ключ */

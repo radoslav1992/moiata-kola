@@ -5,7 +5,6 @@ import {
   fmtEur,
   fmtBgn,
   PRICES_YEAR,
-  PRICES_EFFECTIVE_SHORT,
   PRICES_EFFECTIVE_HUMAN,
 } from "@/data/vignette-prices";
 
@@ -31,7 +30,7 @@ const faqItems = [
   },
   {
     q: "Как да проверя кога ми изтича годишната винетка?",
-    a: "С безплатната <a href='/vinetka/proverka'>проверка на винетка по номер</a> — показва точната крайна дата и колко дни остават.",
+    a: "С безплатната <a href='/vinetka/proverka'>проверка на винетка по номер</a> — показва точната крайна дата и колко дни остават. А с <a href='/napomnyane'>напомняне по имейл</a> не се налага да я помните.",
   },
 ];
 ---
@@ -39,14 +38,15 @@ const faqItems = [
 <VignettePricePage
   priceSlug="godishna"
   urlSlug="godishna"
-  title={`Годишна винетка ${PRICES_YEAR}: ${fmtEur(godishna.priceEur)} — новата цена от ${PRICES_EFFECTIVE_SHORT}`}
+  title={`Годишна винетка ${PRICES_YEAR}: цена ${fmtEur(godishna.priceEur)} и валидност`}
   description={`Годишна винетка за лек автомобил: ${fmtEur(godishna.priceEur)} (${fmtBgn(godishna.priceBgn)}) от ${PRICES_EFFECTIVE_HUMAN} Важи 12 месеца от избрана от вас дата — проверете по номер до кога е вашата.`}
-  h1={`Годишна винетка ${PRICES_YEAR} — цена и валидност`}
+  h1={`Годишна винетка ${PRICES_YEAR}: цена и валидност`}
   {faqItems}
 >
   <p>
     <strong>Годишната винетка струва {fmtEur(godishna.priceEur)} ({fmtBgn(godishna.priceBgn)})</strong> и
-    важи 12 месеца от датата, която изберете при покупката. Това е най-купуваният вид — и с основание:
+    важи 12 месеца от датата, която изберете при покупката. Тарифата е в сила от {PRICES_EFFECTIVE_HUMAN} и продължава
+    да важи: нова за 2027 г. не е обявена. Това е най-купуваният вид — и с основание:
     ако излизате на републикански път поне веднъж месечно, тя е най-евтиният вариант на километър.
   </p>
   <h2>Кога годишната е правилният избор</h2>
@@ -56,7 +56,7 @@ const faqItems = [
     <li>Не искате да мислите за винетка цяла година — купувате и забравяте.</li>
   </ul>
   <p>
-    Внимавайте само с датата на изтичане: системата не ви уведомява сама. Проверявайте срока с
-    <a href="/vinetka/proverka">проверката по номер</a> преди по-дълги пътувания.
+    Внимавайте само с датата на изтичане. Вижте я с <a href="/vinetka/proverka">проверката по номер</a> или
+    <a href="/napomnyane">включете напомняне</a> и ще ви пишем на имейла 14 и 3 дни преди края.
   </p>
 </VignettePricePage>

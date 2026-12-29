@@ -1,0 +1,239 @@
+---
+/**
+ * Гаражът на влезлия потребител: колите му, сроковете и настройките за писмата.
+ * Без вход води към /napomnyane. Не се индексира и не зарежда статистика или реклами.
+ */
+import Base from "@/layouts/Base.astro";
+import Plate from "@/components/Plate.astro";
+import { runtimeEnv } from "@/lib/runtime-env";
+import { OFFICIAL_SOURCES, SITE } from "@/lib/site";
+import { rowHtml, viewFromDeadline } from "@/lib/checks/result-view";
+import { prettyPlate } from "@/lib/checks/types";
+import { clearedCookies, currentUser, sessionCookies } from "@/lib/reminders/accounts";
+import { addDays, formatBgDate, formatDaysLeft, MAX_LEAD_DAYS, sofiaDate } from "@/lib/reminders/dates";
+import { KIND_TEXT } from "@/lib/reminders/email";
+import { listCars, MAX_CARS, MAX_LABEL, nextDeadline } from "@/lib/reminders/garage";
+import { garagePost, NOTICES, redirect } from "@/lib/reminders/garage-page";
+import { accountsReady, REMINDER_KINDS } from "@/lib/reminders/types";
+
+export const prerender = false;
+
+const env = await runtimeEnv();
+if (!(await accountsReady(env))) return redirect("/napomnyane");
+const db = env!.DB!;
+const now = new Date();
+if (Astro.request.method === "POST") return garagePost(Astro.request, db, now);
+
+const session = await currentUser(Astro.request, db, now);
+if (!session) return redirect("/napomnyane", clearedCookies());
+const { user, token, renewed } = session;
+
+Astro.response.headers.set("cache-control", "no-store");
+Astro.response.headers.set("referrer-policy", "same-origin");
+if (renewed) for (const cookie of sessionCookies(token)) Astro.response.headers.append("set-cookie", cookie);
+
+const today = sofiaDate(now);
+const cars = await listCars(db, user.id);
+const next = nextDeadline(cars, today);
+const notice = NOTICES[Astro.url.searchParams.get("n") ?? ""];
+const mailOn = !user.mail_off_at;
+---
+
+<Base title={`Гараж | ${SITE.name}`} description="Колите ви и сроковете им: винетка, Гражданска отговорност и технически преглед." noindex analytics={false}>
+  <section class="wrap pt-8">
+    <h1>Гараж</h1>
+    <p class="column mt-3 text-lg">
+      {
+        next ? (
+          <>
+            Най-близкият срок: {KIND_TEXT[next.kind].subject.toLowerCase()} на {prettyPlate(next.car.plate)} изтича{" "}
+            <strong>{formatDaysLeft(next.left)}</strong>, на {formatBgDate(next.validTo)}
+          </>
+        ) : cars.length ? (
+          "Щом научим поне една дата, тук ще пише кой срок идва пръв."
+        ) : (
+          "Добавете кола. Винетката и полицата проверяваме сами, а датата на прегледа вземате с код или вписвате."
+        )
+      }
+    </p>
+    {
+      notice && (
+        <p class:list={["column mt-5 rounded-lg border-2 px-4 py-3 font-semibold", notice.bad ? "border-bad text-bad" : "border-sign bg-sign-soft text-sign-deep"]} role="status">
+          {notice.text}
+        </p>
+      )
+    }
+    {
+      !mailOn && (
+        <form method="post" class="panel column mt-5 flex flex-wrap items-center justify-between gap-4">
+          <p class="font-semibold">Напомнянията по имейл са спрени.</p>
+          <button name="action" value="mail-on" class="btn-primary">Включи ги</button>
+        </form>
+      )
+    }
+  </section>
+
+  <section class="mx-auto mt-8 grid w-full max-w-5xl gap-6 px-2.5 sm:px-8">
+    {
+      cars.map((car) => (
+        <article
+          class="sign on-sign scroll-mt-4 rounded-3xl p-2"
+          id={`kola-${car.id}`}
+          data-car={car.id}
+          data-plate={car.plate}
+          data-rta={OFFICIAL_SOURCES.rta.checkUrl}
+          data-fresh={!car.deadlines.vignette || !car.deadlines.go ? "" : undefined}
+        >
+          <div class="sign-frame">
+            <header class="mb-4 flex flex-wrap items-center gap-x-5 gap-y-3">
+              <h2 class="leading-none">
+                <Plate plate={car.plate} class="text-[2.1rem] sm:text-[2.6rem]" />
+              </h2>
+              {car.label && <p class="text-xl font-semibold">{car.label}</p>}
+            </header>
+
+            {REMINDER_KINDS.map((kind) => (
+              <div set:html={rowHtml(viewFromDeadline(kind, car.deadlines[kind], today))} data-row={kind} class="border-t-2 border-white/35" />
+            ))}
+
+            <div class="flex flex-wrap items-start gap-x-6 gap-y-3">
+              <button type="button" class="sign-link" data-gtp hidden>
+                Вземи датата на прегледа от ИААА
+              </button>
+              <details class="group open:w-full">
+                <summary class="sign-link list-none [&::-webkit-details-marker]:hidden">Впиши дата на прегледа</summary>
+                <form method="post" class="mt-3 flex flex-wrap items-end gap-2">
+                  <input type="hidden" name="car" value={car.id} />
+                  <label>
+                    <span class="block">Важи до, както пише на знака на стъклото</span>
+                    <input
+                      class="field mt-1 max-w-56"
+                      type="date"
+                      name="date"
+                      required
+                      min={addDays(today, -365)}
+                      max={addDays(today, MAX_LEAD_DAYS)}
+                      value={car.deadlines.gtp?.valid_to}
+                    />
+                  </label>
+                  <button name="action" value="gtp-date" class="btn-sign">
+                    Запиши датата
+                  </button>
+                </form>
+              </details>
+            </div>
+
+            <div class="mt-5 flex flex-wrap items-start gap-x-6 gap-y-3 border-t-2 border-white pt-4">
+              <form method="post" data-refresh>
+                <input type="hidden" name="car" value={car.id} />
+                <button name="action" value="refresh" class="sign-link">
+                  Провери винетката и полицата пак
+                </button>
+              </form>
+              <details class="open:w-full">
+                <summary class="sign-link list-none [&::-webkit-details-marker]:hidden">Име или махане на колата</summary>
+                <form method="post" class="mt-3 flex flex-wrap items-end gap-2">
+                  <input type="hidden" name="car" value={car.id} />
+                  <label>
+                    <span class="block">Име, което да пишем в писмата</span>
+                    <input class="field mt-1 max-w-64" type="text" name="label" maxlength={MAX_LABEL} value={car.label ?? ""} placeholder="Колата на мама" />
+                  </label>
+                  <button name="action" value="label" class="btn-sign">
+                    Запиши името
+                  </button>
+                </form>
+                <form method="post" class="mt-4">
+                  <input type="hidden" name="car" value={car.id} />
+                  <button name="action" value="remove" class="sign-link">
+                    Махни колата и изтрий сроковете ѝ
+                  </button>
+                </form>
+              </details>
+            </div>
+          </div>
+        </article>
+      ))
+    }
+  </section>
+
+  {
+    cars.length < MAX_CARS && (
+      <section class="wrap pt-10">
+        <h2>{cars.length ? "Още една кола" : "Първата кола"}</h2>
+        <form method="post" class="column mt-4 flex flex-col gap-2 sm:flex-row sm:items-end">
+          <label class="flex-1">
+            <span class="font-bold">Регистрационен номер</span>
+            <input class="field mt-1.5 font-road text-2xl font-bold uppercase" type="text" name="plate" required maxlength="12" placeholder="CB 1234 AB" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+          </label>
+          <button name="action" value="add" class="btn-primary shrink-0">Добави колата</button>
+        </form>
+      </section>
+    )
+  }
+
+  <section class="wrap pt-12">
+    <h2>Напомняния и профил</h2>
+    <div class="column mt-3 space-y-4">
+      <p>
+        {mailOn ? "Пишем" : "Когато са включени, пишем"} на <strong>{user.email}</strong> 14 дни и 3 дни преди всеки срок. За кратките винетки
+        пращаме едно писмо в деня преди края. Преди всяко писмо питаме регистрите дали вече не сте подновили.
+      </p>
+      <form method="post" class="flex flex-wrap gap-x-6 gap-y-3">
+        {mailOn && <button name="action" value="mail-off" class="link">Спри писмата</button>}
+        <button name="action" value="logout" class="link">Излез от профила</button>
+      </form>
+      <details>
+        <summary class="link inline list-none [&::-webkit-details-marker]:hidden">Изтрий профила</summary>
+        <form method="post" class="panel mt-3">
+          <p>Изтриваме имейла, колите и сроковете веднага. Това не може да се върне.</p>
+          <button name="action" value="delete" class="btn-secondary mt-4 border-bad text-bad hover:bg-white">Изтрий всичко</button>
+        </form>
+      </details>
+    </div>
+  </section>
+</Base>
+
+<script>
+  import { mountGtp } from "@/lib/checks/gtp-client";
+
+  // Нова кола: питаме регистрите веднага. След отговор с ?n= не опитваме пак сами.
+  const fresh = [...document.querySelectorAll<HTMLElement>("[data-car][data-fresh]")];
+  const last = new URLSearchParams(location.search).get("n");
+  if (fresh.length && (!last || last === "dobavena")) {
+    void (async () => {
+      let next = "/garazh";
+      for (const car of fresh) {
+        for (const row of car.querySelectorAll("[data-row=vignette] > *, [data-row=go] > *")) row.classList.add("sign-wait");
+        const body = new URLSearchParams({ action: "refresh", car: car.dataset.car! });
+        const res = await fetch("/garazh", { method: "POST", body });
+        const url = new URL(res.url);
+        next = url.pathname + (url.search || (next.includes("?") ? next.slice(next.indexOf("?")) : "?n=obnoveno"));
+      }
+      location.replace(next);
+    })();
+  }
+
+  for (const form of document.querySelectorAll<HTMLFormElement>("[data-refresh]")) {
+    form.addEventListener("submit", () => {
+      for (const row of form.closest("[data-car]")!.querySelectorAll("[data-row=vignette] > *, [data-row=go] > *")) row.classList.add("sign-wait");
+    });
+  }
+
+  // Справката в ИААА иска код от картинка; сървърът сам записва датата, щом е минала
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-gtp]")) {
+    button.hidden = false;
+    button.addEventListener("click", () => {
+      const car = button.closest<HTMLElement>("[data-car]")!;
+      const row = document.createElement("div");
+      row.className = "sign-row";
+      car.querySelector("[data-row=gtp]")!.replaceChildren(row);
+      button.hidden = true;
+      mountGtp(row, car.dataset.plate!, car.dataset.rta!, {
+        focus: true,
+        onResult: (saved) => {
+          if (saved) location.assign(`/garazh?n=zapazeno#kola-${car.dataset.car}`);
+        },
+      });
+    });
+  }
+</script>

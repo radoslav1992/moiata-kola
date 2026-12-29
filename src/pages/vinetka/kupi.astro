@@ -13,25 +13,22 @@ const description =
    тук се добавят партньорските линкове с rel="sponsored". */
 const channels = [
   {
-    name: "bgtoll.bg — официалният сайт",
+    name: "bgtoll.bg, официалният сайт",
     url: OFFICIAL_SOURCES.bgtoll.buyUrl,
     rel: "nofollow noopener",
     desc: "Картово плащане, винетката е активна веднага. Без надценка.",
-    badge: "Официален",
   },
   {
     name: "Мобилни приложения (BGTOLL и партньорски)",
     url: null,
     rel: null,
     desc: "Потърсете „BGTOLL“ в App Store или Google Play. Удобни за покупка в движение и пазят историята на винетките ви.",
-    badge: "Телефон",
   },
   {
     name: "Бензиностанции и каси",
     url: null,
     rel: null,
     desc: "Срещу регистрационен номер на касата. Пазете касовата бележка — тя е доказателството при сгрешен номер.",
-    badge: "На място",
   },
 ];
 
@@ -71,51 +68,48 @@ const faqItems = [
     ]}
   />
 
-  <section class="mx-auto max-w-3xl px-4 pt-6 sm:px-6">
-    <h1 class="text-center text-3xl sm:text-4xl">Купи винетка онлайн</h1>
-    <p class="mx-auto mt-3 max-w-2xl text-center text-ink-soft sm:text-lg">
+  <section class="wrap pt-6">
+    <h1>Купи винетка онлайн</h1>
+    <p class="column mt-3 text-lg">
       Електронната винетка се купува за 2 минути и важи от минутата, която изберете. Ето всички начини.
     </p>
 
-    <div class="mt-8 space-y-4">
+    <ul class="rows mt-8">
       {
         channels.map((c) => (
-          <div class="card flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-            <div>
-              <p class="flex items-center gap-2 font-semibold text-ink">
-                {c.name}
-                <span class="rounded-full bg-accent-soft px-2 py-0.5 text-[0.65rem] font-semibold tracking-wide text-accent-strong uppercase">{c.badge}</span>
-              </p>
-              <p class="mt-1 text-sm leading-relaxed text-ink-soft">{c.desc}</p>
+          <li class="flex flex-col gap-3 py-5 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
+            <div class="column">
+              <h2 class="text-[1.4rem]">{c.name}</h2>
+              <p class="mt-1 text-ink-soft">{c.desc}</p>
             </div>
             {c.url && (
               <a href={c.url} rel={c.rel} target="_blank" class="btn-primary shrink-0">
-                Купи оттук ↗
+                Купи оттук
               </a>
             )}
-          </div>
+          </li>
         ))
       }
-    </div>
+    </ul>
   </section>
 
-  <section class="mx-auto max-w-3xl px-4 pt-12 sm:px-6">
-    <h2 class="text-2xl">Актуални цени</h2>
-    <div class="mt-5"><PriceTable compact /></div>
+  <section class="wrap pt-12">
+    <h2>Актуални цени</h2>
+    <div class="column mt-4"><PriceTable compact /></div>
     <p class="prose-app mt-4">
-      Не сте сигурни кой вид ви трябва? Сметнете с <a href="/vinetka/ceni#kalkulator" class="font-medium text-accent underline decoration-accent/30 underline-offset-2">калкулатора за най-изгодна винетка</a>.
+      Не сте сигурни кой вид ви трябва? Сметнете с <a href="/vinetka/ceni#kalkulator" class="link">калкулатора за най-изгодна винетка</a>.
     </p>
   </section>
 
-  <section class="mx-auto max-w-3xl px-4 pt-10 sm:px-6">
-    <div class="card border-l-4 border-l-accent p-5 text-sm leading-relaxed text-ink-soft">
-      <strong class="text-ink">Златното правило:</strong> веднага след покупката направете
-      <a href="/vinetka/proverka" class="font-medium text-accent underline decoration-accent/30 underline-offset-2">проверка на винетката по номер</a>.
+  <section class="wrap pt-10">
+    <div class="panel column">
+      Веднага след покупката направете
+      <a href="/vinetka/proverka" class="link">проверка на винетката по номер</a>.
       Една буква разлика в номера значи компенсаторна такса при първата камера.
     </div>
   </section>
 
-  <section class="mx-auto max-w-5xl px-4 py-12 sm:px-6">
+  <section class="wrap py-12">
     <Faq items={faqItems} />
   </section>
 </Base>

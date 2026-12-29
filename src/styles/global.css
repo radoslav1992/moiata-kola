@@ -1,104 +1,235 @@
 @import "tailwindcss";
 /* Шрифтовете (@fontsource) се импортират в layouts/Base.astro, не тук: при @import
    в този файл Tailwind вгражда CSS-а им и url(./files/*.woff2) остава относителен
-   към /_astro/, където build-ът не записва файловете (404 за Inter и Oswald). */
+   към /_astro/, където build-ът не записва файловете (404 за шрифтовете). */
 
+/*
+ * Визията тръгва от пътя: проверката е зелен магистрален знак, а резултатът —
+ * табела с разстояния, на която вместо километри има дни. Знакът е единственият
+ * силен елемент; всичко останало е бяло, подравнено вляво и разделено с линии.
+ */
 @theme {
-  /* Платно и повърхности — хладно почти-бяло, бели карти, меки линии */
-  --color-canvas: #f7f9fb;
-  --color-card: #ffffff;
-  --color-line: #e3e9f1;
-  --color-line-strong: #cdd7e4;
+  /* Магистрално зелено: знакът, бутоните, връзките */
+  --color-sign: #00603a;
+  --color-sign-deep: #004a2c;
+  --color-sign-soft: #e3efe8;
+  /* Синьото и жълтото са само на регистрационната табела */
+  --color-plate: #003399;
+  --color-star: #ffcc00;
 
-  /* Текст */
-  --color-ink: #101a28;
-  --color-ink-soft: #4a5a70;
-  --color-ink-faint: #7b8a9e;
+  --color-canvas: #ffffff;
+  --color-field: #eef2ef;
+  --color-line: #d5ddd8;
+  --color-line-strong: #9aa8a0;
 
-  /* Единственият акцент — синьото от регистрационната табела */
-  --color-accent: #003d99;
-  --color-accent-strong: #002d73;
-  --color-accent-soft: #e9effa;
+  --color-ink: #1f2623;
+  --color-ink-soft: #46514c;
+  --color-ink-faint: #5f6b65;
 
-  /* Статусни цветове — пазят се само за резултати от проверки */
-  --color-ok: #15803d;
-  --color-ok-soft: #e8f6ed;
-  --color-warn: #b45309;
-  --color-warn-soft: #fdf3e1;
-  --color-bad: #c42121;
-  --color-bad-soft: #fcebea;
+  /* Кръпките върху знака: жълто = изтича скоро, червено = няма или изтекло */
+  --color-soon: #ffc21a;
+  --color-soon-ink: #7a4a00;
+  --color-bad: #c4141f;
 
-  --font-sans: "Inter Variable", "Inter", system-ui, "Segoe UI", sans-serif;
-  /* Кондензираният шрифт живее само в табелата и в големите статусни числа */
-  --font-plate: "Oswald", "Arial Narrow", "Roboto Condensed", sans-serif;
-
-  --radius-xl: 0.75rem;
-  --radius-2xl: 1rem;
+  --font-sans: "Sofia Sans Variable", "Segoe UI", system-ui, sans-serif;
+  --font-road: "Sofia Sans Condensed Variable", "Arial Narrow", "Roboto Condensed", sans-serif;
 }
 
 @layer base {
   html {
     @apply scroll-smooth;
+    -webkit-text-size-adjust: 100%;
   }
   body {
-    @apply bg-canvas font-sans text-ink antialiased;
+    @apply bg-canvas font-sans text-[1.0625rem] leading-[1.55] text-ink antialiased;
   }
   ::selection {
-    @apply bg-accent-soft text-accent-strong;
+    @apply bg-star text-black;
   }
-  h1, h2, h3, h4 {
-    @apply font-semibold tracking-tight text-balance;
+  h1, h2, h3 {
+    @apply font-road text-balance;
+    font-weight: 800;
+    line-height: 1.08;
+  }
+  h1 {
+    @apply text-[2.5rem] sm:text-[3.25rem];
+    line-height: 1;
+  }
+  h2 {
+    @apply text-[1.75rem] sm:text-[2rem];
+  }
+  h3 {
+    @apply text-[1.3rem];
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-plate);
+    outline-offset: 2px;
+  }
+  /* Върху зеленото синият контур не се вижда */
+  .on-sign :focus-visible {
+    outline-color: var(--color-star);
+  }
+  .on-sign .subplate :focus-visible {
+    outline-color: var(--color-plate);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, ::before, ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }
 
 @layer components {
-  .card {
-    @apply rounded-2xl border border-line bg-card;
+  /* Общата колона: всичко започва от един и същ ляв ръб */
+  .wrap {
+    @apply mx-auto w-full max-w-5xl px-5 sm:px-8;
   }
+  .column {
+    @apply max-w-[42rem];
+  }
+
   .btn-primary,
-  .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent;
+  .btn-secondary,
+  .btn-sign {
+    @apply inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-center text-[1.0625rem] leading-tight font-bold transition-colors duration-150 disabled:cursor-default disabled:opacity-60;
   }
   .btn-primary {
-    @apply bg-accent text-white hover:bg-accent-strong;
+    @apply bg-sign text-white hover:bg-sign-deep;
   }
   .btn-secondary {
-    @apply border border-line-strong bg-card text-accent hover:border-accent hover:bg-accent-soft;
+    @apply border-2 border-sign bg-white text-sign hover:bg-sign-soft;
   }
+  .btn-sign {
+    @apply bg-white text-sign-deep hover:bg-sign-soft;
+  }
+  .link,
+  .prose-app a:not([class]) {
+    @apply cursor-pointer font-semibold text-sign underline decoration-sign/40 decoration-2 underline-offset-3 hover:decoration-sign;
+  }
+  .field {
+    @apply min-h-12 w-full rounded-lg border-2 border-line-strong bg-white px-3.5 py-2 text-[1.0625rem] text-ink placeholder:text-ink-faint/70 hover:border-ink-soft focus:border-sign;
+  }
+  /* Тих фон за бележка или група; без рамка и сянка */
+  .panel {
+    @apply rounded-xl bg-field p-5 sm:p-6;
+  }
+  /* Списък от връзки, разделени с линии */
+  .rows {
+    @apply border-t-2 border-ink;
+  }
+  .rows > * {
+    @apply border-b border-line;
+  }
+
+  /* ---- Знакът ---- */
+  .sign {
+    @apply bg-sign text-white;
+  }
+  .sign-frame {
+    @apply rounded-2xl border-3 border-white p-5 sm:p-8;
+  }
+  .sign a:not([class]) {
+    @apply underline underline-offset-3;
+  }
+  /* Ред от табелата: име вляво, дни вдясно */
+  .sign-row {
+    @apply border-t-2 border-white/35 py-3.5 first:border-t-0;
+  }
+  .sign-line {
+    @apply flex items-center justify-between gap-4;
+  }
+  .sign-name,
+  .sign-value {
+    @apply font-road text-[1.85rem] sm:text-[2.4rem];
+    font-weight: 700;
+    line-height: 1.05;
+  }
+  .sign-value {
+    @apply shrink-0 text-right whitespace-nowrap;
+  }
+  .sign-value.is-soon,
+  .sign-value.is-bad {
+    @apply rounded-md px-2.5 py-0.5;
+  }
+  .sign-value.is-soon {
+    @apply bg-soon text-black;
+  }
+  .sign-value.is-bad {
+    @apply border-2 border-white bg-bad text-white;
+  }
+  .sign-value.is-idle {
+    @apply font-sans text-base sm:text-lg;
+    font-weight: 600;
+  }
+  .sign-note {
+    @apply mt-1 text-[1.0625rem] leading-snug text-white;
+  }
+  .sign-link {
+    @apply cursor-pointer font-bold text-white underline decoration-white/60 decoration-2 underline-offset-3 hover:decoration-white;
+  }
+  /* Допълнителната табелка под знака */
+  .subplate {
+    @apply rounded-xl border-2 border-black bg-white p-5 text-ink sm:p-6;
+  }
+  .sign-wait {
+    animation: sign-wait 1.1s ease-in-out infinite alternate;
+  }
+  @keyframes sign-wait {
+    from { opacity: 0.45; }
+    to { opacity: 1; }
+  }
+
+  /* ---- Регистрационната табела ---- */
+  .plate {
+    @apply inline-flex items-stretch overflow-hidden rounded-md border-2 border-black bg-white font-road text-black;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .plate-eu {
+    @apply flex shrink-0 flex-col items-center justify-center gap-[0.15em] bg-plate font-sans text-white;
+    font-weight: 700;
+  }
+  .plate-eu svg {
+    @apply text-star;
+  }
+
+  /* ---- Текст на статии и ръководства ---- */
   .prose-app {
-    @apply text-[1.0125rem] leading-relaxed text-ink-soft;
+    @apply max-w-[42rem] text-[1.0938rem] leading-[1.6] text-ink;
   }
   .prose-app h2 {
-    @apply mt-10 mb-4 text-2xl text-ink;
+    @apply mt-11 mb-3;
+  }
+  .prose-app h2:first-child {
+    @apply mt-0;
   }
   .prose-app h3 {
-    @apply mt-8 mb-3 text-xl text-ink;
+    @apply mt-8 mb-2;
   }
   .prose-app p {
     @apply my-4;
   }
-  .prose-app a {
-    @apply font-medium text-accent underline decoration-accent/30 underline-offset-2 hover:decoration-accent;
-  }
   .prose-app ul {
-    @apply my-4 list-disc space-y-2 pl-6;
+    @apply my-4 list-disc space-y-2 pl-5 marker:text-sign;
   }
   .prose-app ol {
-    @apply my-4 list-decimal space-y-2 pl-6;
+    @apply my-4 list-decimal space-y-2 pl-6 marker:font-bold marker:text-sign;
   }
   .prose-app strong {
-    @apply font-semibold text-ink;
+    @apply font-bold;
   }
   .prose-app table {
-    @apply my-6 w-full border-collapse text-left text-base;
+    @apply my-6 w-full border-collapse border-t-2 border-ink text-left text-base;
   }
   .prose-app th {
-    @apply border-b border-line-strong py-2.5 pr-4 font-semibold text-ink;
+    @apply border-b border-line-strong py-2.5 pr-4 align-bottom font-bold;
   }
   .prose-app td {
-    @apply border-b border-line py-2.5 pr-4;
+    @apply border-b border-line py-2.5 pr-4 align-top;
   }
   .prose-app blockquote {
-    @apply my-6 rounded-xl border border-line bg-accent-soft/50 px-5 py-4 text-ink;
+    @apply my-6 rounded-xl bg-field px-5 py-1;
   }
 }

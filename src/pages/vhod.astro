@@ -1,0 +1,58 @@
+---
+/**
+ * Връзката от писмото с кода. Отварянето само показва бутон; влизането е с
+ * натискане — скенерите на пощите отварят връзките предварително и иначе биха
+ * изразходвали кода.
+ */
+import Base from "@/layouts/Base.astro";
+import { runtimeEnv } from "@/lib/runtime-env";
+import { SITE } from "@/lib/site";
+import { finishLogin, maskEmail, peekLink, redeemLink, sessionCookies } from "@/lib/reminders/accounts";
+import { sameOrigin } from "@/lib/reminders/api";
+import { redirect } from "@/lib/reminders/garage-page";
+import { accountsReady } from "@/lib/reminders/types";
+
+export const prerender = false;
+
+const env = await runtimeEnv();
+if (!(await accountsReady(env))) return redirect("/napomnyane");
+const db = env!.DB!;
+const now = new Date();
+const link = Astro.url.searchParams.get("t");
+
+if (Astro.request.method === "POST") {
+  if (!sameOrigin(Astro.request)) return new Response("Заявката беше отхвърлена.", { status: 403 });
+  const verdict = await redeemLink(db, link, now);
+  if (verdict.status === "ok") {
+    const { token, carLimit } = await finishLogin(db, verdict.email, verdict.pending, now);
+    return redirect(carLimit ? "/garazh?n=palen" : "/garazh", sessionCookies(token));
+  }
+}
+
+const email = await peekLink(db, link, now);
+if (!email) Astro.response.status = 410;
+Astro.response.headers.set("cache-control", "no-store");
+Astro.response.headers.set("referrer-policy", "same-origin");
+---
+
+<Base title={`Вход | ${SITE.name}`} description="Вход в гаража през връзката от писмото." noindex analytics={false}>
+  <section class="wrap py-12">
+    {
+      email ? (
+        <>
+          <h1>Вход в гаража</h1>
+          <p class="column mt-3 text-lg">Влизате като {maskEmail(email)}.</p>
+          <form method="post" class="mt-6">
+            <button class="btn-primary">Влез</button>
+          </form>
+        </>
+      ) : (
+        <>
+          <h1>Тази връзка вече не важи</h1>
+          <p class="column mt-3 text-lg">Връзките за вход важат 20 минути и работят само веднъж. Поискайте нов код и влезте с него.</p>
+          <a href="/napomnyane" class="btn-primary mt-6">Поискай нов код</a>
+        </>
+      )
+    }
+  </section>
+</Base>

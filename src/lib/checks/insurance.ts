@@ -1,6 +1,7 @@
-import { OFFICIAL_SOURCES } from "@/lib/site";
-import { daysUntil, type CheckResult } from "./types";
-import { solveAltcha, type AltchaChallenge } from "./altcha";
+import { OFFICIAL_SOURCES } from "../site.ts";
+import { hasPassed, sofiaDate, sofiaTime } from "../reminders/dates.ts";
+import { daysUntil, type CheckResult } from "./types.ts";
+import { solveAltcha, type AltchaChallenge } from "./altcha.ts";
 
 /**
  * Гражданска отговорност — публичната справка на Гаранционен фонд.
@@ -15,6 +16,10 @@ import { solveAltcha, type AltchaChallenge } from "./altcha";
  *   2. GET /ajax/altchagenchlange.php?code=1 → ALTCHA challenge
  *   3. решаваме PoW → base64 на решената структура
  *   4. POST формата (dkn + date + altcha) → HTML с резултата
+ *
+ * Справката е „към дата и час“ по българско време. Приема и бъдеща дата
+ * (проверено на 29.12.2026) — с нея преди напомняне виждаме дали вече има
+ * нова полица за деня след изтичането на сегашната (виж reminders/cron.ts).
  */
 
 const PAGE_URL =
@@ -70,8 +75,20 @@ export function parseInsuranceHtml(html: string): InsuranceParse {
   };
 }
 
-export async function checkInsurance(plate: string): Promise<CheckResult> {
-  const checkedAt = new Date().toISOString();
+/**
+ * Датата и часът във формата: "29/12/2026" и "13:10" по българско време.
+ * Worker-ът работи в UTC — с неговия часовник питахме за 2–3 часа по-рано и
+ * току-що започнала полица излизаше като липсваща.
+ */
+export function formMoment(at: Date): { date: string; time: string } {
+  const [y, m, d] = sofiaDate(at).split("-");
+  return { date: `${d}/${m}/${y}`, time: sofiaTime(at).slice(0, 5) };
+}
+
+/** @param onDate ГГГГ-ММ-ДД — пита за обяд на тази дата вместо за момента */
+export async function checkInsurance(plate: string, onDate?: string): Promise<CheckResult> {
+  const now = new Date();
+  const checkedAt = now.toISOString();
 
   try {
     const jar = new Map<string, string>();
@@ -93,15 +110,14 @@ export async function checkInsurance(plate: string): Promise<CheckResult> {
     const altcha = solveAltcha(challenge);
 
     // 4) Подаваме формата
-    const now = new Date();
-    const p2 = (n: number) => String(n).padStart(2, "0");
+    const moment = onDate ? { date: onDate.split("-").reverse().join("/"), time: "12:00" } : formMoment(now);
     const body = new URLSearchParams({
       dkn: plate,
       rama: "",
       stiker: "",
       seria: "",
-      date: `${p2(now.getDate())}/${p2(now.getMonth() + 1)}/${now.getFullYear()}`,
-      datepickertime: `${p2(now.getHours())}:${p2(now.getMinutes())}`,
+      date: moment.date,
+      datepickertime: moment.time,
       altcha_checkbox: "on",
       altcha,
       send: "търси",
@@ -127,7 +143,7 @@ export async function checkInsurance(plate: string): Promise<CheckResult> {
       return {
         kind: "insurance",
         status: "ok",
-        valid: daysUntil(parsed.validTo) >= 0,
+        valid: !hasPassed(parsed.validTo, now),
         validFrom: parsed.validFrom,
         validTo: parsed.validTo,
         daysLeft: Math.max(0, daysUntil(parsed.validTo)),
@@ -141,12 +157,12 @@ export async function checkInsurance(plate: string): Promise<CheckResult> {
     throw new Error("unexpected response shape");
   } catch (err) {
     const reason = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
-    console.error(`[insurance] Гаранционен фонд недостъпен за ${plate}: ${reason}`);
+    console.error(`[insurance] Гаранционен фонд недостъпен: ${reason}`);
     return {
       kind: "insurance",
       status: "manual",
       officialUrl: OFFICIAL_SOURCES.guaranteeFund.checkUrl,
-      note: "Справката на Гаранционен фонд е временно недостъпна. Опитайте директно в официалната система.",
+      note: "Гаранционният фонд не отговаря в момента. Опитайте пак или проверете направо в официалната система.",
       checkedAt,
       reason,
     };
